@@ -680,13 +680,23 @@ async function askBuiltin(){const opts={modelTier:'default'};
 async function askKey(){const content=[];
  if(E.photo){const m=E.photo.match(/^data:(image\/\w+);base64,(.+)$/);if(m)content.push({type:'image',source:{type:'base64',media_type:m[1],data:m[2]}})}
  content.push({type:'text',text:aiPrompt()});
- const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.ai.key,'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},
-  body:JSON.stringify({model:AI_MODEL,max_tokens:16000,fallbacks:'default',output_config:{effort:'low',format:{type:'json_schema',schema:AI_SCHEMA}},messages:[{role:'user',content}]})});
- const j=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+ const base={'content-type':'application/json','x-api-key':S.ai.key,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
+ // First try: structured JSON output + server-side refusal fallback. If the API rejects that shape (400), retry once with a plain request.
+ const tries=[
+  {headers:{...base,'anthropic-beta':'server-side-fallback-2026-07-01'},body:{model:AI_MODEL,max_tokens:16000,fallbacks:'default',output_config:{effort:'low',format:{type:'json_schema',schema:AI_SCHEMA}},messages:[{role:'user',content}]}},
+  {headers:base,body:{model:AI_MODEL,max_tokens:16000,messages:[{role:'user',content}]}}];
+ let j,r,last='';
+ for(let i=0;i<tries.length;i++){
+  r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:tries[i].headers,body:JSON.stringify(tries[i].body)});
+  j=await r.json().catch(()=>({}));
+  if(r.ok)break;
+  last=(j.error&&j.error.message)||('HTTP '+r.status);
+  if(r.status===401)throw new Error('API key not accepted — check it under Claude AI ('+last+')');
+  if(r.status!==400||i===tries.length-1)throw new Error(last)}
  if(j.stop_reason==='refusal')throw new Error('Claude declined this request');
  const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
- return JSON.parse(txt.replace(/^\s*```(?:json)?|```\s*$/g,'').trim())}
+ const jm=txt.match(/\{[\s\S]*\}/);if(!jm)throw new Error('Claude did not return nutrition data — try again');
+ return JSON.parse(jm[0])}
 async function runAI(){const mode=aiMode();if(aiBusy||!mode)return;aiBusy=true;aiMsg='';renderAIBox();
  try{const o=mode==='builtin'?await askBuiltin():await askKey();
   const ing=o&&Array.isArray(o.ingredients)?o.ingredients:[];
