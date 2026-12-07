@@ -38,7 +38,16 @@ header.top{background:var(--leaf);color:#f2f7f4}
 .actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .who{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:0 4px 0 10px;min-height:40px}
 .pdot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
-.psel{background:transparent;border:0;color:#fff;font-weight:600;min-height:38px;padding:4px 6px;width:auto;max-width:11em}
+.psel{color:#fff;font-weight:600;padding:4px 10px 4px 2px;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{color:#fff;cursor:pointer}
+.lock{position:fixed;inset:0;z-index:70;background:var(--leaf);display:grid;place-items:center;padding:16px;overflow:auto}
+.lock[hidden]{display:none}
+.lbox{background:var(--card);color:var(--ink);border-radius:18px;padding:24px;width:min(420px,100%)}
+.lbox h2{margin-bottom:4px}
+.uchips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.uchips button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 14px;min-height:42px;font-weight:600}
+.uchips button[aria-pressed=true]{border-color:var(--leaf2);box-shadow:0 0 0 2px var(--leaf2)}
+.uchips .pdot{box-shadow:none}
 .psel option{color:#14231d}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .prow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -150,7 +159,7 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
 .view[hidden]{display:none}
 .saltok{font-size:13px;color:var(--ok);font-weight:600}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.sumin{grid-template-columns:auto minmax(0,1fr)}.bio{grid-column:1/-1}}
-@media(max-width:600px){.dates{width:100%}.dates .dlabel{flex:1;order:-1;flex-basis:100%;text-align:left}.dates .hbtn{flex:1}.actions{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.who{grid-column:1/-1}.psel{flex:1;max-width:none}.actions .hbtn{white-space:nowrap;padding:6px 4px;font-size:13.5px}.bio .v{font-size:17px}.bio .v small{display:none}.sumin{grid-template-columns:minmax(0,1fr);justify-items:stretch}.ring{margin:0 auto}.vit{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){.dates{width:100%}.dates .dlabel{flex:1;order:-1;flex-basis:100%;text-align:left}.dates .hbtn{flex:1}.actions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.who{grid-column:1/-1}.psel{flex:1;max-width:none}.actions .hbtn{white-space:nowrap;padding:6px 4px;font-size:13.5px}.bio .v{font-size:17px}.bio .v small{display:none}.sumin{grid-template-columns:minmax(0,1fr);justify-items:stretch}.ring{margin:0 auto}.vit{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tot{grid-template-columns:repeat(3,minmax(0,1fr))}.charts{grid-template-columns:minmax(0,1fr)}.dlabel{min-width:0}table{font-size:13px}
  .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}
  .stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12px}}
@@ -168,12 +177,11 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
    <button class="hbtn" id="nextDay" aria-label="Next day">Next ›</button>
   </div>
   <div class="actions">
-   <span class="who"><span id="personDot" class="pdot"></span><label for="person" class="sr">Person</label><select id="person" class="psel"></select></span>
-   <button class="hbtn" id="peopleBtn">People</button>
-   <button class="hbtn" id="acctBtn">Sign in</button>
+   <button class="who" id="peopleBtn" title="Users"><span id="personDot" class="pdot"></span><span id="whoName" class="psel"></span></button>
    <button class="hbtn" id="targetsBtn">Targets</button>
    <button class="hbtn" id="aiBtn">Claude AI</button>
    <button class="hbtn hl" id="exportBtn">Export CSV</button>
+   <button class="hbtn" id="logoutBtn">Log out</button>
   </div>
  </div>
  <div class="wrap"><nav class="tabs" role="tablist">
@@ -288,18 +296,20 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
 </div></div>
 
 <div class="modal" id="mPeople" role="dialog" aria-modal="true" aria-labelledby="pH"><div class="mbox">
- <h2 id="pH">People</h2>
- <p class="hint">Each person has their own targets, meals, vitals, saved meals and trends. Rename someone by editing their name.</p>
+ <h2 id="pH">Users</h2>
+ <div id="meBox"></div>
+ <h3 style="margin:16px 0 4px">Everyone on this device</h3>
  <div id="peopleList"></div>
- <div class="row" style="margin-top:12px"><div><label for="newPerson">Add a person</label><input type="text" id="newPerson" maxlength="30" placeholder="e.g. Asha"></div><button class="btn pri" id="addPerson" style="flex:0 0 auto">Add person</button></div>
+ <form id="addUser" style="margin-top:14px" autocomplete="off"><h3 style="margin-bottom:8px">Add a user</h3>
+  <div class="vit" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+   <div><label for="nuName">Name</label><input type="text" id="nuName" maxlength="30" placeholder="e.g. Asha" required></div>
+   <div><label for="nuUser">Username</label><input type="text" id="nuUser" maxlength="20" autocomplete="off" placeholder="e.g. asha" required></div>
+   <div><label for="nuPw">Password</label><input type="password" id="nuPw" autocomplete="new-password" required></div>
+   <div><label for="nuPw2">Repeat password</label><input type="password" id="nuPw2" autocomplete="new-password" required></div>
+  </div><button class="btn pri" style="margin-top:10px">Add user</button></form>
+ <p class="hint" id="usersMsg" role="status" aria-live="polite"></p>
+ <p class="hint">This login keeps each person's log private from others on a shared device. Data is stored in this browser only and is not encrypted, so it isn't protection against someone with full access to the device.</p>
  <div class="acts"><button class="btn" data-close>Done</button></div>
-</div></div>
-
-<div class="modal" id="mAcct" role="dialog" aria-modal="true" aria-labelledby="acH"><div class="mbox">
- <h2 id="acH">Account</h2>
- <div id="acctBody"></div>
- <p class="hint" id="acctMsg" role="status" aria-live="polite"></p>
- <div class="acts"><button class="btn" data-close>Close</button></div>
 </div></div>
 
 <div class="modal" id="mCSV" role="dialog" aria-modal="true" aria-labelledby="cH"><div class="mbox">
@@ -307,6 +317,12 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
  <p class="hint" id="csvMsg"></p>
  <textarea id="csvText" readonly style="min-height:220px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px"></textarea>
  <div class="acts"><button class="btn" data-close>Close</button><button class="btn" id="csvDl">Download file</button><button class="btn pri" id="csvCopy">Copy to clipboard</button></div>
+</div></div>
+
+<div class="lock" id="lock" hidden><div class="lbox" role="dialog" aria-modal="true" aria-labelledby="lkH">
+ <h2 id="lkH">VitalPlate</h2>
+ <div id="lockBody"></div>
+ <p class="hint" id="lockMsg" role="alert" style="color:var(--bad)"></p>
 </div></div>
 
 <div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
@@ -649,11 +665,11 @@ if(!ROOT.people.some(x=>x.id===ROOT.active))ROOT.active=ROOT.people[0].id;
 ROOT.ai={key:(ROOT.ai&&ROOT.ai.provider==='anthropic'&&ROOT.ai.key)||'',provider:'anthropic'};
 function fixPerson(x){x.name=String(x.name||'Person').slice(0,30);x.targets={...DEF_T,...(x.targets||{})};x.days=x.days||{};x.presets=x.presets||[];return x}
 let S=ROOT.people.find(x=>x.id===ROOT.active);
-const save=()=>{store.set(KEY,JSON.stringify(ROOT));if(typeof cloudQueue==='function')cloudQueue()};
+const save=()=>store.set(KEY,JSON.stringify(ROOT));
 const PCOL=['#e9a514','#5fc39f','#83b2ff','#f08bb8','#c3e06b','#b99bff','#ff8a70','#7fd6dc'];
 const pColor=x=>PCOL[ROOT.people.indexOf(x)%PCOL.length];
 function switchPerson(id){const x=ROOT.people.find(y=>y.id===id);if(!x)return;S=x;ROOT.active=id;save();renderAll();renderPeopleSelect();if(!$('view-trends').hidden)renderTrends();if(!$('view-ideas').hidden)renderIdeas()}
-function renderPeopleSelect(){$('person').innerHTML=ROOT.people.map(x=>`<option value="${esc(x.id)}"${x===S?' selected':''}>${esc(x.name)}</option>`).join('');$('personDot').style.background=pColor(S)}
+function renderPeopleSelect(){$('whoName').textContent=S.name;$('personDot').style.background=pColor(S)}
 const pad=n=>String(n).padStart(2,'0');
 const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const dateOf=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -868,7 +884,7 @@ function smallThumb(dataUrl){return new Promise(res=>{const img=new Image();img.
 /* ---------------- CSV ---------------- */
 function buildCSV(){const q=v=>{v=String(v??'');return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const rows=[['Person','Date','Slot','Meal','Description','Calories_kcal','Protein_g','Carbs_g','Fat_g','Sodium_mg','Weight_kg','Systolic','Diastolic','Resting_HR','BP_Status','HR_Status','Notes']];
- ROOT.people.forEach(P=>Object.keys(P.days).sort().forEach(k=>{const D=P.days[k],v=D.vitals||{};const bp=bpClass(+v.sys,+v.dia),hr=hrClass(+v.hr);
+ [S].forEach(P=>Object.keys(P.days).sort().forEach(k=>{const D=P.days[k],v=D.vitals||{};const bp=bpClass(+v.sys,+v.dia),hr=hrClass(+v.hr);
   const vit=[v.weight||'',v.sys||'',v.dia||'',v.hr||'',bp?bp.t:'',hr?hr.t:'',v.notes||''];
   if(!D.meals.length&&!v.weight&&!v.sys&&!v.hr&&!v.notes)return;
   rows.push([P.name,k,'DAY TOTAL','','',...(t=>[t.kcal,t.p,t.c,t.f,t.na])(sumItems(D.meals.map(m=>m.totals))),...vit]);
@@ -937,126 +953,101 @@ $('exportBtn').onclick=()=>{const txt=buildCSV();$('csvText').value=txt;const ok
 $('csvDl').onclick=()=>{downloadCSV($('csvText').value)};
 $('csvCopy').onclick=async()=>{const t=$('csvText');try{await navigator.clipboard.writeText(t.value);toast('CSV copied')}catch(_){t.focus();t.select();try{document.execCommand('copy');toast('CSV copied')}catch(__){toast('Select the text and copy it manually')}}};
 
-/* ---------------- People ---------------- */
-let delArm=null;
-function renderPeople(){$('peopleList').innerHTML=ROOT.people.map(x=>{const n=Object.values(x.days).reduce((a,d)=>a+d.meals.length,0);
- return`<div class="prow"><span class="pdot" style="background:${pColor(x)}"></span><input type="text" data-rename="${esc(x.id)}" value="${esc(x.name)}" maxlength="30" aria-label="Name"><span class="hint" style="white-space:nowrap">${n} meal${n===1?'':'s'}</span>
- ${x===S?'<span class="badge b-ok">Active</span>':`<button class="btn sm" data-use="${esc(x.id)}">Switch</button>`}
- ${ROOT.people.length>1?`<button class="btn sm del" data-delp="${esc(x.id)}">${delArm===x.id?'Confirm delete':'Delete'}</button>`:''}</div>`}).join('')}
-$('person').addEventListener('change',e=>switchPerson(e.target.value));
-$('peopleBtn').onclick=()=>{delArm=null;renderPeople();openM('mPeople')};
-$('addPerson').onclick=()=>{const n=$('newPerson').value.trim();if(!n){$('newPerson').focus();return}
- const x=fixPerson({id:'p'+uid(),name:n});ROOT.people.push(x);$('newPerson').value='';switchPerson(x.id);renderPeople();toast('Added '+x.name)};
-$('newPerson').addEventListener('keydown',e=>{if(e.key==='Enter')$('addPerson').click()});
-$('peopleList').addEventListener('input',e=>{const i=e.target.closest('[data-rename]');if(!i)return;const x=ROOT.people.find(y=>y.id===i.dataset.rename);if(x){x.name=i.value.slice(0,30)||'Person';save();renderPeopleSelect();renderHeader()}});
-$('peopleList').addEventListener('click',e=>{const u=e.target.closest('[data-use]'),d=e.target.closest('[data-delp]');
- if(u){switchPerson(u.dataset.use);renderPeople()}
- if(d){const id=d.dataset.delp;if(delArm!==id){delArm=id;renderPeople();return}
-  const i=ROOT.people.findIndex(y=>y.id===id);const [x]=ROOT.people.splice(i,1);delArm=null;
-  if(x===S)S=ROOT.people[0];ROOT.active=S.id;save();renderAll();renderPeopleSelect();renderPeople();
-  toast('Deleted '+x.name,()=>{ROOT.people.splice(i,0,x);save();renderPeopleSelect();renderPeople();renderAll()})}});
+/* ---------------- Users & login (on this device) ----------------
+   Each person has a username and password. Passwords are stored only as a salted PBKDF2-SHA256 hash.
+   This is a privacy lock for a shared device: data stays in this browser and is not encrypted. */
+const PW_ITER=210000,WHO='vitalplate.who';
+const enc8=new TextEncoder();
+const hx=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const unhx=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
+async function pwHash(pw,saltHex,iter){const salt=saltHex?unhx(saltHex):crypto.getRandomValues(new Uint8Array(16));
+ const k=await crypto.subtle.importKey('raw',enc8.encode(pw),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter||PW_ITER},k,256);return{salt:hx(salt),hash:hx(bits),it:iter||PW_ITER}}
+async function pwCheck(x,pw){if(!x.login)return false;const h=await pwHash(pw,x.login.salt,x.login.it);let d=0;for(let i=0;i<h.hash.length;i++)d|=h.hash.charCodeAt(i)^x.login.hash.charCodeAt(i);return d===0&&h.hash.length===x.login.hash.length}
+const UNAME_RE=/^[a-z0-9_.]{3,20}$/;
+function checkNew(user,pw,pw2,except){user=String(user||'').trim().toLowerCase();
+ if(!UNAME_RE.test(user))return'Username must be 3–20 letters, numbers, _ or .';
+ if(ROOT.people.some(x=>x!==except&&x.login&&x.login.u===user))return'That username is already used on this device';
+ if(String(pw).length<4)return'Password must be at least 4 characters';
+ if(pw!==pw2)return'The two passwords don\'t match';return''}
+async function setLogin(x,user,pw){const h=await pwHash(pw);x.login={u:String(user).trim().toLowerCase(),...h}}
+const sGet=k=>{try{return sessionStorage.getItem(k)||localStorage.getItem(k)}catch(_){return null}};
+function remember(id,stay){try{sessionStorage.setItem(WHO,id);if(stay)localStorage.setItem(WHO,id);else localStorage.removeItem(WHO)}catch(_){}}
+function forget(){try{sessionStorage.removeItem(WHO);localStorage.removeItem(WHO)}catch(_){}}
+const isAdmin=x=>!!x.admin;
+function enterAs(x,stay){S=x;ROOT.active=x.id;save();remember(x.id,stay);$('lock').hidden=true;document.body.style.overflow='';
+ renderAll();renderPeopleSelect();if(!$('view-trends').hidden)renderTrends();if(!$('view-ideas').hidden)renderIdeas();resetEntry()}
+let lockSel=null;
+function showLock(){forget();$('lock').hidden=false;document.body.style.overflow='hidden';$('lockMsg').textContent='';
+ const anyLogin=ROOT.people.some(x=>x.login);
+ if(!anyLogin){const x=ROOT.people[0];
+  $('lockBody').innerHTML=`<p>Set up your login. You'll use it each time you open VitalPlate on this device.</p>
+  <form id="lkSetup" autocomplete="off"><div class="f"><label for="lsName">Your name</label><input type="text" id="lsName" maxlength="30" value="${esc(x.name==='Me'?'':x.name)}" required></div>
+  <div class="f"><label for="lsUser">Username</label><input type="text" id="lsUser" maxlength="20" autocomplete="username" required></div>
+  <div class="f"><label for="lsPw">Password</label><input type="password" id="lsPw" autocomplete="new-password" required></div>
+  <div class="f"><label for="lsPw2">Repeat password</label><input type="password" id="lsPw2" autocomplete="new-password" required></div>
+  <button class="btn pri" style="width:100%">Create login</button></form>
+  <p class="hint">${hasData(x)?'Your existing meals and vitals will belong to this login. ':''}You'll be the main user and can add family members and reset their passwords.</p>`;
+  setTimeout(()=>$('lsName').focus(),30);return}
+ const sel=ROOT.people.find(x=>x.id===lockSel)||null;
+ $('lockBody').innerHTML=`<p>Who's using VitalPlate?</p><div class="uchips">${ROOT.people.map(x=>`<button type="button" data-pick="${esc(x.id)}" aria-pressed="${x===sel}"><span class="pdot" style="background:${pColor(x)}"></span>${esc(x.name)}</button>`).join('')}</div>
+ ${sel?(sel.login?`<form id="lkIn"><input type="text" autocomplete="username" value="${esc(sel.login.u)}" hidden><div class="f"><label for="lkPw">Password for ${esc(sel.name)}</label><input type="password" id="lkPw" autocomplete="current-password" required></div>
+  <label style="font-weight:500;display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="lkStay"> Stay signed in on this device</label>
+  <button class="btn pri" style="width:100%">Log in</button></form>
+  <p class="hint">Forgot it? ${sel.admin?'Main user passwords can\'t be recovered — another user can\'t reset it.':'Ask the main user to reset it under Users.'}</p>`
+ :`<form id="lkClaim" autocomplete="off"><p class="hint">${esc(sel.name)} doesn't have a login yet. Choose one now.</p>
+  <div class="f"><label for="lcUser">Username</label><input type="text" id="lcUser" maxlength="20" required></div>
+  <div class="f"><label for="lcPw">Password</label><input type="password" id="lcPw" autocomplete="new-password" required></div>
+  <div class="f"><label for="lcPw2">Repeat password</label><input type="password" id="lcPw2" autocomplete="new-password" required></div>
+  <button class="btn pri" style="width:100%">Create login</button></form>`):''}`;
+ const f=$('lkPw')||$('lcUser');if(f)setTimeout(()=>f.focus(),30)}
+function hasData(x){return Object.values(x.days).some(d=>d.meals.length||d.vitals&&(d.vitals.sys||d.vitals.weight||d.vitals.hr))}
+const lockErr=t=>{$('lockMsg').textContent=t};
+$('lockBody').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b){lockSel=b.dataset.pick;showLock()}});
+const fails={};
+$('lockBody').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const btn=f.querySelector('button.pri');btn.disabled=true;lockErr('');
+ try{
+  if(f.id==='lkSetup'){const x=ROOT.people[0];const name=$('lsName').value.trim();if(!name)throw new Error('Enter your name');
+   const err=checkNew($('lsUser').value,$('lsPw').value,$('lsPw2').value,x);if(err)throw new Error(err);
+   x.name=name.slice(0,30);x.admin=true;await setLogin(x,$('lsUser').value,$('lsPw').value);save();enterAs(x,false);toast('Login created')}
+  if(f.id==='lkIn'){const x=ROOT.people.find(y=>y.id===lockSel);const n=fails[x.id]||0;
+   if(n>=5&&Date.now()-(fails[x.id+'t']||0)<60000)throw new Error('Too many tries. Wait a minute and try again.');
+   if(await pwCheck(x,$('lkPw').value)){fails[x.id]=0;enterAs(x,$('lkStay').checked)}
+   else{fails[x.id]=n+1;fails[x.id+'t']=Date.now();$('lkPw').value='';throw new Error('Wrong password')}}
+  if(f.id==='lkClaim'){const x=ROOT.people.find(y=>y.id===lockSel);const err=checkNew($('lcUser').value,$('lcPw').value,$('lcPw2').value,x);if(err)throw new Error(err);
+   await setLogin(x,$('lcUser').value,$('lcPw').value);save();enterAs(x,false);toast('Login created')}
+ }catch(err){lockErr(err.message)}
+ if(f.isConnected)btn.disabled=false});
+$('logoutBtn').onclick=()=>{lockSel=null;showLock()};
+/* Users window */
+const usersMsg=(t,bad)=>{const m=$('usersMsg');m.textContent=t||'';m.style.color=bad?'var(--bad)':''};
+let delArm=null,resetFor=null;
+function renderPeople(){
+ $('meBox').innerHTML=`<div class="prow"><span class="pdot" style="background:${pColor(S)}"></span><input type="text" id="meName" value="${esc(S.name)}" maxlength="30" aria-label="Your name"><span class="hint" style="white-space:nowrap">@${esc(S.login?S.login.u:'')}</span>${S.admin?'<span class="badge b-ok">Main user</span>':''}</div>
+ <form id="chPw" class="row" style="margin-top:8px" autocomplete="off"><div><label for="cpOld">Current password</label><input type="password" id="cpOld" autocomplete="current-password" required></div>
+ <div><label for="cpNew">New password</label><input type="password" id="cpNew" autocomplete="new-password" required></div><button class="btn" style="flex:0 0 auto">Change password</button></form>`;
+ $('peopleList').innerHTML=ROOT.people.filter(x=>x!==S).map(x=>`<div class="prow"><span class="pdot" style="background:${pColor(x)}"></span><span style="flex:1">${esc(x.name)} <span class="hint">${x.login?'@'+esc(x.login.u):'no login yet'}</span></span>
+  ${isAdmin(S)?(resetFor===x.id?`<input type="password" id="rpNew" placeholder="New password" aria-label="New password for ${esc(x.name)}" style="max-width:150px"><button class="btn sm pri" data-rpgo="${esc(x.id)}">Save</button>`:`<button class="btn sm" data-rp="${esc(x.id)}">Reset password</button>`)
+   +`<button class="btn sm del" data-delp="${esc(x.id)}">${delArm===x.id?'Confirm delete':'Delete'}</button>`:''}</div>`).join('')||'<p class="hint">Only you so far.</p>'}
+$('peopleBtn').onclick=()=>{delArm=null;resetFor=null;usersMsg('');renderPeople();openM('mPeople')};
+$('meBox').addEventListener('input',e=>{if(e.target.id==='meName'){S.name=e.target.value.slice(0,30)||'Me';save();renderPeopleSelect();renderHeader()}});
+$('meBox').addEventListener('submit',async e=>{e.preventDefault();usersMsg('');
+ if(!await pwCheck(S,$('cpOld').value))return usersMsg('Current password is wrong',true);
+ const p2=$('cpNew').value;if(p2.length<4)return usersMsg('New password must be at least 4 characters',true);
+ await setLogin(S,S.login.u,p2);save();$('cpOld').value='';$('cpNew').value='';usersMsg('Password changed.')});
+$('addUser').addEventListener('submit',async e=>{e.preventDefault();usersMsg('');const name=$('nuName').value.trim();if(!name)return usersMsg('Enter a name',true);
+ const err=checkNew($('nuUser').value,$('nuPw').value,$('nuPw2').value,null);if(err)return usersMsg(err,true);
+ const x=fixPerson({id:'p'+uid(),name});await setLogin(x,$('nuUser').value,$('nuPw').value);ROOT.people.push(x);save();
+ ['nuName','nuUser','nuPw','nuPw2'].forEach(i=>$(i).value='');renderPeople();usersMsg(`Added ${x.name}. They log in with username “${x.login.u}”.`)});
+$('peopleList').addEventListener('click',async e=>{const rp=e.target.closest('[data-rp]'),go=e.target.closest('[data-rpgo]'),d=e.target.closest('[data-delp]');
+ if(rp){resetFor=rp.dataset.rp;renderPeople();$('rpNew').focus();return}
+ if(go){const x=ROOT.people.find(y=>y.id===go.dataset.rpgo);const np=$('rpNew').value;if(np.length<4)return usersMsg('Password must be at least 4 characters',true);
+  await setLogin(x,x.login?x.login.u:x.name.toLowerCase().replace(/[^a-z0-9_.]/g,'').slice(0,20)||'user'+ROOT.people.indexOf(x),np);save();resetFor=null;renderPeople();usersMsg(`New password set for ${x.name} (username “${x.login.u}”).`);return}
+ if(d&&isAdmin(S)){const id=d.dataset.delp;if(delArm!==id){delArm=id;renderPeople();return}
+  const i=ROOT.people.findIndex(y=>y.id===id);const [x]=ROOT.people.splice(i,1);delArm=null;save();renderPeople();
+  toast('Deleted '+x.name,()=>{ROOT.people.splice(i,0,x);save();renderPeople()})}});
 $('dayMeals').addEventListener('change',e=>{const s2=e.target.closest('[data-copy]');if(!s2||!s2.value)return;const m=day(cur).meals.find(x=>x.id===s2.dataset.copy);const to=ROOT.people.find(x=>x.id===s2.value);
  if(m&&to){(to.days[cur]=to.days[cur]||{meals:[],vitals:{}}).meals.push({...JSON.parse(JSON.stringify(m)),id:uid(),ts:Date.now()});save();toast('Copied to '+to.name)}s2.value=''});
-
-/* ---------------- Accounts & cloud sync (own server: Cloudflare Worker + D1 SQLite) ----------------
-   Optional. Username + email + password, email verification, password reset. Each user's data is one
-   private row on the server. Set API_BASE to the Worker's address to switch accounts on. */
-const API_BASE='';
-const SKEY='vitalplate.session';
-const SITE=location.origin+location.pathname;
-let auth=null,acctView='signin',cloudT=null,cloudBusy=false,pendingChoice=null,resetToken=null;
-try{auth=JSON.parse(store.get(SKEY)||'null')}catch(_){auth=null}
-const user=()=>auth&&auth.user;
-const uname=()=>user()?user().username:'';
-const acctMsg=(t,bad)=>{const m=$('acctMsg');m.textContent=t||'';m.style.color=bad?'var(--bad)':''};
-const setAuth=a=>{auth=a;store.set(SKEY,JSON.stringify(a));renderAcctBtn()};
-function cloudData(){return{v:ROOT.v||2,people:ROOT.people,active:ROOT.active}}
-function hasLocalData(){return ROOT.people.some(x=>Object.values(x.days).some(d=>d.meals.length||d.vitals&&(d.vitals.sys||d.vitals.weight||d.vitals.hr))||x.presets.length)}
-async function api(path,method='GET',body){const h={'content-type':'application/json'};if(auth&&auth.token)h.authorization='Bearer '+auth.token;
- let r;try{r=await fetch(API_BASE.replace(/\/$/,'')+path,{method,headers:h,body:body?JSON.stringify(body):undefined})}catch(_){throw Object.assign(new Error('Can\'t reach the VitalPlate server — check your internet connection.'),{net:1})}
- const j=await r.json().catch(()=>({}));
- if(r.status===401&&auth&&path.startsWith('/api/')&&!['/api/login'].includes(path)){setAuth(null)}
- if(!r.ok)throw Object.assign(new Error(j.error||('Error '+r.status)),{status:r.status,info:j});return j}
-async function initCloud(){renderAcctBtn();if(!API_BASE)return;
- const q=new URLSearchParams(location.search);const vt=q.get('verify'),rt=q.get('reset');
- if(vt||rt){q.delete('verify');q.delete('reset');try{history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}catch(_){}}
- if(vt){try{const j=await api('/api/verify','POST',{token:vt});setAuth({token:j.token,user:j.user});acctView='account';openAcct();acctMsg('Email verified — you\'re signed in.');cloudPull(true)}
-  catch(e){acctView='signin';openAcct();acctMsg(e.message,true)}return}
- if(rt){resetToken=rt;acctView='newpass';openAcct();return}
- if(user())cloudPull(true);
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user())cloudPull(false)})}
-function renderAcctBtn(){const b=$('acctBtn');b.textContent=user()?('☁ '+uname()).slice(0,18):'Sign in';b.title=user()?'Signed in — data syncs to your account':'Create an account to sync across devices'}
-async function cloudPull(first){if(!API_BASE||!user()||cloudBusy)return;cloudBusy=true;
- try{const row=await api('/api/data');const mine=ROOT.cloud&&ROOT.cloud.user===uname();
-  if(!row.data){cloudBusy=false;await cloudPush();return}
-  if(mine){if(new Date(row.updated_at)>new Date(ROOT.cloud.at||0))applyRemote(row)}
-  else if(first&&hasLocalData()){pendingChoice=row;acctView='choose';openAcct()}
-  else applyRemote(row)
- }catch(e){if(!e.net)toast('Cloud sync failed: '+e.message)}
- cloudBusy=false}
-function applyRemote(row){const d=row.data||{};if(!Array.isArray(d.people)||!d.people.length)return;
- ROOT.people=d.people.map(fixPerson);ROOT.active=ROOT.people.some(x=>x.id===d.active)?d.active:ROOT.people[0].id;ROOT.cloud={user:uname(),at:row.updated_at};
- S=ROOT.people.find(x=>x.id===ROOT.active);store.set(KEY,JSON.stringify(ROOT));renderPeopleSelect();renderAll();if(!$('view-ideas').hidden)renderIdeas()}
-async function cloudPush(){if(!API_BASE||!user())return;
- try{const j=await api('/api/data','PUT',{data:cloudData()});ROOT.cloud={user:uname(),at:j.updated_at};store.set(KEY,JSON.stringify(ROOT));
-  if($('mAcct').classList.contains('open')&&acctView==='account')renderAcct()}
- catch(e){if(!e.net)toast('Cloud save failed: '+e.message)}}
-function cloudQueue(){if(!API_BASE||!user()||pendingChoice)return;clearTimeout(cloudT);cloudT=setTimeout(cloudPush,1500)}
-function openAcct(){acctMsg('');renderAcct();openM('mAcct')}
-function renderAcct(){const B=$('acctBody');
- if(!API_BASE){B.innerHTML=`<p>Accounts aren't switched on yet. Until they are, everything is saved in this browser only.</p>`;return}
- if(acctView==='choose'&&pendingChoice){B.innerHTML=`<p>This device already has VitalPlate data, and your account has saved data too. Which should we keep?</p>
-  <div class="row"><button class="btn pri" id="useCloud">Use my account's data</button><button class="btn" id="useLocal">Upload this device's data</button></div>
-  <p class="hint">Uploading replaces what's saved in your account. Using your account's data replaces what's on this device.</p>`;return}
- if(acctView==='newpass'){B.innerHTML=`<form id="fNew"><p>Choose a new password.</p><div class="f"><label for="np1">New password</label><input type="password" id="np1" autocomplete="new-password" minlength="8" required></div>
-  <div class="f"><label for="np2">Repeat new password</label><input type="password" id="np2" autocomplete="new-password" minlength="8" required></div><button class="btn pri">Set new password</button></form>`;return}
- if(user()){B.innerHTML=`<p>Signed in as <b>${esc(uname())}</b> <span class="hint">(${esc(user().email)})</span></p>
-  <p class="hint">Your people, meals and vitals sync to your account and are private to you. Last synced: ${ROOT.cloud&&ROOT.cloud.user===uname()?esc(new Date(ROOT.cloud.at).toLocaleString('en-IN')):'not yet'}.</p>
-  <div class="row"><button class="btn pri" id="syncNow">Sync now</button><button class="btn" id="signOut">Sign out</button></div>
-  <label style="font-weight:500;margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="wipeLocal"> When signing out, also remove the data from this device</label>`;return}
- const tabs=`<div class="filters" role="tablist"><button data-av="signin" aria-pressed="${acctView==='signin'}">Sign in</button><button data-av="signup" aria-pressed="${acctView==='signup'}">Create account</button></div>`;
- if(acctView==='signup')B.innerHTML=tabs+`<form id="fUp" novalidate>
-  <div class="f"><label for="uName">Username</label><input type="text" id="uName" autocomplete="username" maxlength="20" placeholder="e.g. sanjay_b" required><div class="hint">3–20 letters, numbers or _</div></div>
-  <div class="f"><label for="uEmail">Email</label><input type="text" inputmode="email" id="uEmail" autocomplete="email" required></div>
-  <div class="f"><label for="uPw">Password</label><input type="password" id="uPw" autocomplete="new-password" minlength="8" required><div class="hint">At least 8 characters</div></div>
-  <div class="f"><label for="uPw2">Repeat password</label><input type="password" id="uPw2" autocomplete="new-password" required></div>
-  <button class="btn pri">Create account</button></form>`;
- else if(acctView==='forgot')B.innerHTML=tabs+`<form id="fForgot"><div class="f"><label for="fEmail">Email</label><input type="text" inputmode="email" id="fEmail" autocomplete="email" required></div><button class="btn pri">Send reset link</button></form>`;
- else B.innerHTML=tabs+`<form id="fIn">
-  <div class="f"><label for="iLogin">Username or email</label><input type="text" id="iLogin" autocomplete="username" required></div>
-  <div class="f"><label for="iPw">Password</label><input type="password" id="iPw" autocomplete="current-password" required></div>
-  <div class="row"><button class="btn pri">Sign in</button><button type="button" class="btn" data-av="forgot" style="flex:0 1 auto">Forgot password</button></div>
-  <div id="resendBox"></div></form>`}
-const emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-$('acctBtn').onclick=()=>{if(user()&&acctView!=='choose')acctView='account';openAcct()};
-$('acctBody').addEventListener('click',async e=>{const av=e.target.closest('[data-av]');if(av){acctView=av.dataset.av;acctMsg('');renderAcct();return}
- const id=e.target.id;
- try{
-  if(id==='syncNow'){acctMsg('Syncing…');await cloudPull(false);await cloudPush();acctMsg('Synced.')}
-  if(id==='signOut'){const wipe=$('wipeLocal').checked;api('/api/logout','POST').catch(()=>{});setAuth(null);
-   if(wipe){try{localStorage.removeItem(KEY);localStorage.removeItem(SKEY)}catch(_){}location.reload();return}
-   acctView='signin';renderAcct();acctMsg('Signed out. Data stays on this device.')}
-  if(id==='useCloud'&&pendingChoice){applyRemote(pendingChoice);pendingChoice=null;acctView='account';renderAcct();acctMsg('Loaded your account\'s data.')}
-  if(id==='useLocal'&&pendingChoice){pendingChoice=null;await cloudPush();acctView='account';renderAcct();acctMsg('Uploaded this device\'s data to your account.')}
-  if(id==='resend'){await api('/api/resend','POST',{login:$('iLogin').value.trim()});acctMsg('Verification email sent again. Check your inbox and spam folder.')}
- }catch(err){acctMsg(err.message,true)}});
-$('acctBody').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const btn=f.querySelector('button.pri');btn.disabled=true;acctMsg('');
- try{
-  if(f.id==='fUp'){const un=$('uName').value.trim().toLowerCase(),em=$('uEmail').value.trim(),pw=$('uPw').value;
-   if(!/^[a-z0-9_]{3,20}$/.test(un))throw new Error('Username must be 3–20 letters, numbers or _');
-   if(!emailOk(em))throw new Error('Enter a valid email address');
-   if(pw.length<8)throw new Error('Password must be at least 8 characters');
-   if(pw!==$('uPw2').value)throw new Error('The two passwords don\'t match');
-   await api('/api/signup','POST',{username:un,email:em,password:pw});
-   acctView='signin';renderAcct();$('iLogin').value=un;acctMsg('Almost done. We\'ve sent a verification link to '+em+'. Open it on this device to finish (check spam too).')}
-  if(f.id==='fIn'){try{const j=await api('/api/login','POST',{login:$('iLogin').value.trim(),password:$('iPw').value});setAuth({token:j.token,user:j.user});acctView='account';renderAcct();acctMsg('Signed in.');cloudPull(true)}
-   catch(err){if(err.info&&err.info.unverified)$('resendBox').innerHTML='<button type="button" class="btn sm" id="resend" style="margin-top:8px">Resend verification email</button>';throw err}}
-  if(f.id==='fForgot'){const em=$('fEmail').value.trim();if(!emailOk(em))throw new Error('Enter a valid email address');
-   await api('/api/forgot','POST',{email:em});acctMsg('If that email has an account, a reset link is on its way. It works for 1 hour.')}
-  if(f.id==='fNew'){const a=$('np1').value;if(a.length<8)throw new Error('Password must be at least 8 characters');if(a!==$('np2').value)throw new Error('The two passwords don\'t match');
-   const j=await api('/api/reset','POST',{token:resetToken,password:a});resetToken=null;setAuth({token:j.token,user:j.user});acctView='account';renderAcct();acctMsg('Password updated — you\'re signed in.');cloudPull(true)}
- }catch(err){acctMsg(err.message||String(err),true)}
- const b2=f.isConnected&&f.querySelector('button.pri');if(b2)b2.disabled=false});
 
 /* ---------------- Init ---------------- */
 renderPeopleSelect();
@@ -1065,7 +1056,7 @@ else renderLive();
 renderAll();showTab(location.hash.slice(1));
 if(!store.persistent())toast('Storage is off in this viewer — data lasts until you close the tab');
 window.__vp={parseMeal};
-initCloud();
+{const id=sGet(WHO);const x=ROOT.people.find(y=>y.id===id&&y.login);if(x){S=x;ROOT.active=x.id;renderAll();renderPeopleSelect()}else showLock()}
 }
 </script>
 </body>
