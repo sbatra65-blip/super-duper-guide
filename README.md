@@ -5,6 +5,7 @@ A single-file web app (`index.html`) for tracking zero-salt Indian eggetarian me
 ## Features
 
 - **Meal logger:** type a meal in plain language (for example `1/3 cup hung curd with grated small carrot, 2 egg whites and 1 whole egg, 1 tsp olive oil, zero salt`). It parses quantities (`1/3 cup`, `½`, `tsp`, `tbsp`, `g`, counts) and shows calories, protein, carbs, fat and sodium live, with a per-ingredient breakdown.
+- **Multi-person tracking:** add family members under **People**. Each person has their own targets (including sodium ceiling), meals, vitals, saved meals and 7-day trends. Switch with the name picker in the header, copy a shared meal to another person in one click, and export everyone in one CSV with a Person column.
 - **Zero added salt by default:** salt is counted only when you type it.
 - **~110 Indian dishes and snacks** (dal tadka, idli, dosa, poha, paratha, rajma, chole, paneer dishes, egg bhurji, samosa, namkeen, chaat, sweets, chai…) with household portions (katori, plate, piece, handful). Home dishes count as zero added salt unless you type salt or "restaurant"; packaged and street snacks always include typical sodium and are flagged "salted".
 - **DASH sodium guardrail:** editable ceiling (default 1,500 mg/day). It warns above 75% and alerts once the ceiling is exceeded.

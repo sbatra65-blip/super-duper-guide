@@ -28,14 +28,22 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--haldi);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,14px)}
 header.top{background:var(--leaf);color:#f2f7f4}
-.topin{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:14px 0}
+.topin{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:14px}
 .brand h1{font-size:clamp(20px,3vw,26px)}.brand p{margin:2px 0 0;font-size:13px;color:#bfe0d2}
 .dates{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .hbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;min-height:40px;padding:6px 12px;font-weight:500}
 .hbtn:hover{background:rgba(255,255,255,.2)}
 .hbtn.hl{background:var(--haldi);border-color:var(--haldi);color:#1b1400}
 .dlabel{font-family:Sora,sans-serif;font-weight:600;min-width:9.5em;text-align:center}
-.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.who{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:0 4px 0 10px;min-height:40px}
+.pdot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+.psel{background:transparent;border:0;color:#fff;font-weight:600;min-height:38px;padding:4px 6px;width:auto;max-width:11em}
+.psel option{color:#14231d}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.prow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.prow input{flex:1}
+.prow .pdot{box-shadow:none;width:14px;height:14px}
 nav.tabs{display:flex;gap:4px;overflow-x:auto}
 nav.tabs button{background:none;border:0;color:#cfe6dc;padding:10px 14px;border-bottom:3px solid transparent;font-weight:600;white-space:nowrap;min-height:44px}
 nav.tabs button[aria-selected=true]{color:#fff;border-color:var(--haldi)}
@@ -142,7 +150,7 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
 .view[hidden]{display:none}
 .saltok{font-size:13px;color:var(--ok);font-weight:600}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.sumin{grid-template-columns:auto minmax(0,1fr)}.bio{grid-column:1/-1}}
-@media(max-width:600px){.dates{width:100%}.dates .dlabel{flex:1;order:-1;flex-basis:100%;text-align:left}.dates .hbtn{flex:1}.actions{width:100%}.actions .hbtn{flex:1}.sumin{grid-template-columns:minmax(0,1fr);justify-items:stretch}.ring{margin:0 auto}.vit{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){.dates{width:100%}.dates .dlabel{flex:1;order:-1;flex-basis:100%;text-align:left}.dates .hbtn{flex:1}.actions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.who{grid-column:1/-1}.psel{flex:1;max-width:none}.actions .hbtn{white-space:nowrap;padding:6px 4px;font-size:13.5px}.bio .v{font-size:17px}.bio .v small{display:none}.sumin{grid-template-columns:minmax(0,1fr);justify-items:stretch}.ring{margin:0 auto}.vit{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tot{grid-template-columns:repeat(3,minmax(0,1fr))}.charts{grid-template-columns:minmax(0,1fr)}.dlabel{min-width:0}table{font-size:13px}
  .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}
  .stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12px}}
@@ -160,6 +168,8 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
    <button class="hbtn" id="nextDay" aria-label="Next day">Next ›</button>
   </div>
   <div class="actions">
+   <span class="who"><span id="personDot" class="pdot"></span><label for="person" class="sr">Person</label><select id="person" class="psel"></select></span>
+   <button class="hbtn" id="peopleBtn">People</button>
    <button class="hbtn" id="targetsBtn">Targets</button>
    <button class="hbtn" id="aiBtn">Claude AI</button>
    <button class="hbtn hl" id="exportBtn">Export CSV</button>
@@ -274,6 +284,14 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
  <p class="hint">The offline parser always works without this. Claude can describe meal photos and refine ingredient macros. When you open VitalPlate inside claude.ai, Claude is built in and needs no key. When you open the downloaded file directly, paste your own Anthropic API key (from console.anthropic.com). The key is stored only in this browser and sent only to api.anthropic.com.</p>
  <div class="f"><label for="aKey">Anthropic API key</label><input type="password" id="aKey" autocomplete="off" placeholder="sk-ant-…"></div>
  <div class="acts"><button class="btn del" id="aForget">Forget key</button><button class="btn" data-close>Cancel</button><button class="btn pri" id="aSave">Save</button></div>
+</div></div>
+
+<div class="modal" id="mPeople" role="dialog" aria-modal="true" aria-labelledby="pH"><div class="mbox">
+ <h2 id="pH">People</h2>
+ <p class="hint">Each person has their own targets, meals, vitals, saved meals and trends. Rename someone by editing their name.</p>
+ <div id="peopleList"></div>
+ <div class="row" style="margin-top:12px"><div><label for="newPerson">Add a person</label><input type="text" id="newPerson" maxlength="30" placeholder="e.g. Asha"></div><button class="btn pri" id="addPerson" style="flex:0 0 auto">Add person</button></div>
+ <div class="acts"><button class="btn" data-close>Done</button></div>
 </div></div>
 
 <div class="modal" id="mCSV" role="dialog" aria-modal="true" aria-labelledby="cH"><div class="mbox">
@@ -613,10 +631,21 @@ function sumItems(items){const t={kcal:0,p:0,c:0,f:0,na:0};items.forEach(i=>{t.k
  return{kcal:Math.round(t.kcal),p:+t.p.toFixed(1),c:+t.c.toFixed(1),f:+t.f.toFixed(1),na:Math.round(t.na)}}
 
 /* ---------------- State ---------------- */
-let S;try{S=JSON.parse(store.get(KEY)||'null')}catch(e){S=null}
-if(!S||typeof S!=='object')S={};
-S.targets={...DEF_T,...(S.targets||{})};S.days=S.days||{};S.presets=S.presets||[];S.ai={key:(S.ai&&S.ai.provider==='anthropic'&&S.ai.key)||'',provider:'anthropic'};
-const save=()=>store.set(KEY,JSON.stringify(S));
+/* ROOT = {v:2, people:[{id,name,targets,days,presets}], active, ai, draft}. S = the active person. */
+let ROOT;try{ROOT=JSON.parse(store.get(KEY)||'null')}catch(e){ROOT=null}
+if(!ROOT||typeof ROOT!=='object')ROOT={};
+if(!Array.isArray(ROOT.people)){ // migrate single-person data (v1) into the first profile
+ ROOT={v:2,people:[{id:'p'+Date.now().toString(36),name:'Me',targets:ROOT.targets,days:ROOT.days,presets:ROOT.presets}],ai:ROOT.ai,draft:ROOT.draft}}
+ROOT.people.forEach(fixPerson);
+if(!ROOT.people.some(x=>x.id===ROOT.active))ROOT.active=ROOT.people[0].id;
+ROOT.ai={key:(ROOT.ai&&ROOT.ai.provider==='anthropic'&&ROOT.ai.key)||'',provider:'anthropic'};
+function fixPerson(x){x.name=String(x.name||'Person').slice(0,30);x.targets={...DEF_T,...(x.targets||{})};x.days=x.days||{};x.presets=x.presets||[];return x}
+let S=ROOT.people.find(x=>x.id===ROOT.active);
+const save=()=>store.set(KEY,JSON.stringify(ROOT));
+const PCOL=['#e9a514','#5fc39f','#83b2ff','#f08bb8','#c3e06b','#b99bff','#ff8a70','#7fd6dc'];
+const pColor=x=>PCOL[ROOT.people.indexOf(x)%PCOL.length];
+function switchPerson(id){const x=ROOT.people.find(y=>y.id===id);if(!x)return;S=x;ROOT.active=id;save();renderAll();renderPeopleSelect();if(!$('view-trends').hidden)renderTrends();if(!$('view-ideas').hidden)renderIdeas()}
+function renderPeopleSelect(){$('person').innerHTML=ROOT.people.map(x=>`<option value="${esc(x.id)}"${x===S?' selected':''}>${esc(x.name)}</option>`).join('');$('personDot').style.background=pColor(S)}
 const pad=n=>String(n).padStart(2,'0');
 const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const dateOf=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -648,7 +677,7 @@ function prevWeight(k){const ks=Object.keys(S.days).filter(x=>x<k&&S.days[x].vit
 /* ---------------- Rendering: header & summary ---------------- */
 function renderHeader(){const d=dateOf(cur);const tk=todayKey();
  $('dateLabel').textContent=(cur===tk?'Today · ':'')+d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
- $('loggerDate').textContent='Logging to '+d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});}
+ $('loggerDate').textContent='Logging for '+S.name+' · '+d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});}
 function renderSummary(){const T=S.targets,t=dayTotals(cur);
  const C=326.7,pct=Math.min(t.kcal/T.kcal,1);const arc=$('ringArc');arc.style.strokeDashoffset=C*(1-pct);
  arc.setAttribute('stroke',t.kcal>T.kcal?'var(--bad)':'var(--leaf2)');
@@ -684,7 +713,7 @@ function renderLive(){const t=E.totals;
 function reparse(){const r=parseMeal(E.desc);E.items=r.items;E.totals=r.totals;E.saltFree=r.saltFree;E.unknown=r.unknown;E.source='offline';
  if(!E.headingEdited){E.heading=autoHeading(E.desc);$('heading').value=E.heading}renderLive();saveDraft()}
 function autoHeading(d){d=String(d||'').trim().replace(/\s+/g,' ');if(!d)return'';d=d.charAt(0).toUpperCase()+d.slice(1);return d.length>140?d.slice(0,137).replace(/\s\S*$/,'')+'…':d}
-function saveDraft(){S.draft={desc:E.desc,heading:E.heading,headingEdited:E.headingEdited,slot:E.slot};save()}
+function saveDraft(){ROOT.draft={desc:E.desc,heading:E.heading,headingEdited:E.headingEdited,slot:E.slot};save()}
 function resetEntry(){E={desc:'',heading:'',headingEdited:false,slot:E.slot,items:[],totals:sumItems([]),saltFree:false,unknown:[],photo:'',photoDesc:'',source:'offline'};
  $('desc').value='';$('heading').value='';$('thumb').hidden=true;$('rmPhoto').hidden=true;$('photo').value='';renderLive();saveDraft()}
 function renderPresets(){$('presets').innerHTML=S.presets.length?S.presets.map(p=>`<span class="chip"><button data-preset="${esc(p.id)}" title="${esc(p.desc)}">${esc(p.heading.length>36?p.heading.slice(0,34)+'…':p.heading)} · ${fmt(p.totals.kcal)} kcal</button><button class="x" data-delpreset="${esc(p.id)}" aria-label="Delete preset ${esc(p.heading)}">×</button></span>`).join(''):'<span class="hint">Reusable meals you save appear here for 1-click logging.</span>'}
@@ -704,7 +733,7 @@ function renderDay(){const D=peekDay(cur);const t=dayTotals(cur);
   <div class="tags">${m.items.map(i=>`<span class="tag">${esc(i.name)}</span>`).join('')}</div>
   ${m.photo||m.photoDesc?`<div class="mphoto">${m.photo?`<img class="thumb" src="${esc(m.photo)}" alt="Photo of ${esc(m.heading)}">`:''}<span>${esc(m.photoDesc||'')}</span></div>`:''}
   <details><summary>Calorie &amp; sodium breakup</summary><div class="scroll"><table class="stack">${breakupHTML(m.items,m.totals,[])}</table></div>${m.desc&&m.desc!==m.heading?`<p class="hint">${esc(m.desc)}</p>`:''}</details>
-  <div class="mrow"><label class="hint" for="mv-${esc(m.id)}" style="margin:0;font-weight:500">Move to</label><select id="mv-${esc(m.id)}" data-move="${esc(m.id)}">${slotOptions(m.slot)}</select><button class="btn sm" data-again="${esc(m.id)}">Edit as new</button><button class="btn sm del" data-remove="${esc(m.id)}">Remove</button></div>
+  <div class="mrow"><label class="hint" for="mv-${esc(m.id)}" style="margin:0;font-weight:500">Move to</label><select id="mv-${esc(m.id)}" data-move="${esc(m.id)}">${slotOptions(m.slot)}</select>${ROOT.people.length>1?`<select data-copy="${esc(m.id)}" aria-label="Copy meal to another person" style="flex:0 1 150px"><option value="">Copy to…</option>${ROOT.people.filter(x=>x!==S).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>`:''}<button class="btn sm" data-again="${esc(m.id)}">Edit as new</button><button class="btn sm del" data-remove="${esc(m.id)}">Remove</button></div>
   </article>`).join('')+'</div>'}).join('')}
 
 /* ---------------- Vitals ---------------- */
@@ -770,7 +799,7 @@ function renderTrends(){const ks=last7();const T=S.targets;
    3) Neither: the offline parser above. */
 let aiBusy=false,aiMsg='',CL=null;
 const AI_MODEL='claude-opus-5-5';
-const aiMode=()=>CL?'builtin':(S.ai.key?'key':'');
+const aiMode=()=>CL?'builtin':(ROOT.ai.key?'key':'');
 try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('sample').then(x=>{CL=x||null;renderAIBox()}).catch(()=>{})}catch(_){}
 function renderAIBox(){const mode=aiMode();
  $('aiBox').innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><span><b>${E.source==='claude'?'Claude-refined values':'Offline parser'}</b> <span class="hint">${mode==='builtin'?'· Claude AI ready':mode==='key'?'· Claude API key saved':'· add a Claude API key for photo analysis'}</span></span>
@@ -793,7 +822,7 @@ async function askBuiltin(){const opts={modelTier:'default'};
 async function askKey(){const content=[];
  if(E.photo){const m=E.photo.match(/^data:(image\/\w+);base64,(.+)$/);if(m)content.push({type:'image',source:{type:'base64',media_type:m[1],data:m[2]}})}
  content.push({type:'text',text:aiPrompt()});
- const base={'content-type':'application/json','x-api-key':S.ai.key,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
+ const base={'content-type':'application/json','x-api-key':ROOT.ai.key,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};
  // First try: structured JSON output + server-side refusal fallback. If the API rejects that shape (400), retry once with a plain request.
  const tries=[
   {headers:{...base,'anthropic-beta':'server-side-fallback-2026-07-01'},body:{model:AI_MODEL,max_tokens:16000,fallbacks:'default',output_config:{effort:'low',format:{type:'json_schema',schema:AI_SCHEMA}},messages:[{role:'user',content}]}},
@@ -830,12 +859,12 @@ function smallThumb(dataUrl){return new Promise(res=>{const img=new Image();img.
 
 /* ---------------- CSV ---------------- */
 function buildCSV(){const q=v=>{v=String(v??'');return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const rows=[['Date','Slot','Meal','Description','Calories_kcal','Protein_g','Carbs_g','Fat_g','Sodium_mg','Weight_kg','Systolic','Diastolic','Resting_HR','BP_Status','HR_Status','Notes']];
- Object.keys(S.days).sort().forEach(k=>{const D=S.days[k],v=D.vitals||{};const bp=bpClass(+v.sys,+v.dia),hr=hrClass(+v.hr);
+ const rows=[['Person','Date','Slot','Meal','Description','Calories_kcal','Protein_g','Carbs_g','Fat_g','Sodium_mg','Weight_kg','Systolic','Diastolic','Resting_HR','BP_Status','HR_Status','Notes']];
+ ROOT.people.forEach(P=>Object.keys(P.days).sort().forEach(k=>{const D=P.days[k],v=D.vitals||{};const bp=bpClass(+v.sys,+v.dia),hr=hrClass(+v.hr);
   const vit=[v.weight||'',v.sys||'',v.dia||'',v.hr||'',bp?bp.t:'',hr?hr.t:'',v.notes||''];
   if(!D.meals.length&&!v.weight&&!v.sys&&!v.hr&&!v.notes)return;
-  rows.push([k,'DAY TOTAL','','',...(t=>[t.kcal,t.p,t.c,t.f,t.na])(sumItems(D.meals.map(m=>m.totals))),...vit]);
-  D.meals.slice().sort((a,b)=>SLOTS.indexOf(a.slot)-SLOTS.indexOf(b.slot)).forEach(m=>rows.push([k,m.slot,m.heading,m.desc,m.totals.kcal,m.totals.p,m.totals.c,m.totals.f,m.totals.na,'','','','','','','']))});
+  rows.push([P.name,k,'DAY TOTAL','','',...(t=>[t.kcal,t.p,t.c,t.f,t.na])(sumItems(D.meals.map(m=>m.totals))),...vit]);
+  D.meals.slice().sort((a,b)=>SLOTS.indexOf(a.slot)-SLOTS.indexOf(b.slot)).forEach(m=>rows.push([P.name,k,m.slot,m.heading,m.desc,m.totals.kcal,m.totals.p,m.totals.c,m.totals.f,m.totals.na,'','','','','','','']))}));
  return rows.map(r=>r.map(q).join(',')).join('\n')}
 function downloadCSV(txt){try{const b=new Blob([txt],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='vitalplate-'+todayKey()+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return true}catch(e){return false}}
 
@@ -891,17 +920,39 @@ $('ideaList').addEventListener('click',e=>{const l=e.target.closest('[data-logid
  if(ed){const x=IDEAS[+ed.dataset.editidea];loadIntoLogger(x.d,x.slot,x.n);showTab('log');try{history.replaceState(null,'','#log')}catch(_){}$('desc').focus()}});
 $('targetsBtn').onclick=()=>{const T=S.targets;$('tK').value=T.kcal;$('tP').value=T.protein;$('tC').value=T.carbs;$('tF').value=T.fat;$('tN').value=T.sodium;openM('mTargets')};
 $('saveTargets').onclick=()=>{const g=(id,d)=>{const v=+$(id).value;return v>0?v:d};S.targets={kcal:g('tK',DEF_T.kcal),protein:g('tP',DEF_T.protein),carbs:g('tC',DEF_T.carbs),fat:g('tF',DEF_T.fat),sodium:g('tN',DEF_T.sodium)};save();closeM($('mTargets'));renderAll();toast('Targets saved')};
-$('aiBtn').onclick=()=>{$('aKey').value=S.ai.key||'';$('aiState').textContent=CL?'Claude is built in here — no key needed.':S.ai.key?'Using your saved Anthropic API key.':'Claude is not set up in this browser yet.';openM('mAI')};
-$('aSave').onclick=()=>{S.ai.key=$('aKey').value.trim();save();closeM($('mAI'));renderAIBox();toast(S.ai.key?'Claude API key saved in this browser':(CL?'Using built-in Claude':'Claude off — offline parser only'))};
-$('aForget').onclick=()=>{S.ai.key='';$('aKey').value='';save();renderAIBox();toast('Key removed')};
+$('aiBtn').onclick=()=>{$('aKey').value=ROOT.ai.key||'';$('aiState').textContent=CL?'Claude is built in here — no key needed.':ROOT.ai.key?'Using your saved Anthropic API key.':'Claude is not set up in this browser yet.';openM('mAI')};
+$('aSave').onclick=()=>{ROOT.ai.key=$('aKey').value.trim();save();closeM($('mAI'));renderAIBox();toast(ROOT.ai.key?'Claude API key saved in this browser':(CL?'Using built-in Claude':'Claude off — offline parser only'))};
+$('aForget').onclick=()=>{ROOT.ai.key='';$('aKey').value='';save();renderAIBox();toast('Key removed')};
 $('aiBox').addEventListener('click',e=>{if(e.target.id==='aiRun')runAI();if(e.target.id==='aiSetup')$('aiBtn').click()});
 $('exportBtn').onclick=()=>{const txt=buildCSV();$('csvText').value=txt;const ok=downloadCSV(txt);
  $('csvMsg').textContent=(ok?'Download started. If no file appeared (some embedded viewers block downloads), ':'')+'copy the CSV below and paste it into a spreadsheet or a .csv file.';openM('mCSV')};
 $('csvDl').onclick=()=>{downloadCSV($('csvText').value)};
 $('csvCopy').onclick=async()=>{const t=$('csvText');try{await navigator.clipboard.writeText(t.value);toast('CSV copied')}catch(_){t.focus();t.select();try{document.execCommand('copy');toast('CSV copied')}catch(__){toast('Select the text and copy it manually')}}};
 
+/* ---------------- People ---------------- */
+let delArm=null;
+function renderPeople(){$('peopleList').innerHTML=ROOT.people.map(x=>{const n=Object.values(x.days).reduce((a,d)=>a+d.meals.length,0);
+ return`<div class="prow"><span class="pdot" style="background:${pColor(x)}"></span><input type="text" data-rename="${esc(x.id)}" value="${esc(x.name)}" maxlength="30" aria-label="Name"><span class="hint" style="white-space:nowrap">${n} meal${n===1?'':'s'}</span>
+ ${x===S?'<span class="badge b-ok">Active</span>':`<button class="btn sm" data-use="${esc(x.id)}">Switch</button>`}
+ ${ROOT.people.length>1?`<button class="btn sm del" data-delp="${esc(x.id)}">${delArm===x.id?'Confirm delete':'Delete'}</button>`:''}</div>`}).join('')}
+$('person').addEventListener('change',e=>switchPerson(e.target.value));
+$('peopleBtn').onclick=()=>{delArm=null;renderPeople();openM('mPeople')};
+$('addPerson').onclick=()=>{const n=$('newPerson').value.trim();if(!n){$('newPerson').focus();return}
+ const x=fixPerson({id:'p'+uid(),name:n});ROOT.people.push(x);$('newPerson').value='';switchPerson(x.id);renderPeople();toast('Added '+x.name)};
+$('newPerson').addEventListener('keydown',e=>{if(e.key==='Enter')$('addPerson').click()});
+$('peopleList').addEventListener('input',e=>{const i=e.target.closest('[data-rename]');if(!i)return;const x=ROOT.people.find(y=>y.id===i.dataset.rename);if(x){x.name=i.value.slice(0,30)||'Person';save();renderPeopleSelect();renderHeader()}});
+$('peopleList').addEventListener('click',e=>{const u=e.target.closest('[data-use]'),d=e.target.closest('[data-delp]');
+ if(u){switchPerson(u.dataset.use);renderPeople()}
+ if(d){const id=d.dataset.delp;if(delArm!==id){delArm=id;renderPeople();return}
+  const i=ROOT.people.findIndex(y=>y.id===id);const [x]=ROOT.people.splice(i,1);delArm=null;
+  if(x===S)S=ROOT.people[0];ROOT.active=S.id;save();renderAll();renderPeopleSelect();renderPeople();
+  toast('Deleted '+x.name,()=>{ROOT.people.splice(i,0,x);save();renderPeopleSelect();renderPeople();renderAll()})}});
+$('dayMeals').addEventListener('change',e=>{const s2=e.target.closest('[data-copy]');if(!s2||!s2.value)return;const m=day(cur).meals.find(x=>x.id===s2.dataset.copy);const to=ROOT.people.find(x=>x.id===s2.value);
+ if(m&&to){(to.days[cur]=to.days[cur]||{meals:[],vitals:{}}).meals.push({...JSON.parse(JSON.stringify(m)),id:uid(),ts:Date.now()});save();toast('Copied to '+to.name)}s2.value=''});
+
 /* ---------------- Init ---------------- */
-if(S.draft&&S.draft.desc){E.slot=S.draft.slot||E.slot;$('slot').value=E.slot;E.desc=S.draft.desc;$('desc').value=E.desc;E.headingEdited=!!S.draft.headingEdited;reparse();if(E.headingEdited){E.heading=S.draft.heading;$('heading').value=E.heading}}
+renderPeopleSelect();
+if(ROOT.draft&&ROOT.draft.desc){E.slot=ROOT.draft.slot||E.slot;$('slot').value=E.slot;E.desc=ROOT.draft.desc;$('desc').value=E.desc;E.headingEdited=!!ROOT.draft.headingEdited;reparse();if(E.headingEdited){E.heading=ROOT.draft.heading;$('heading').value=E.heading}}
 else renderLive();
 renderAll();showTab(location.hash.slice(1));
 if(!store.persistent())toast('Storage is off in this viewer — data lasts until you close the tab');
