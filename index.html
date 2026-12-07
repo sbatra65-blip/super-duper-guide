@@ -150,7 +150,7 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
 .view[hidden]{display:none}
 .saltok{font-size:13px;color:var(--ok);font-weight:600}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.sumin{grid-template-columns:auto minmax(0,1fr)}.bio{grid-column:1/-1}}
-@media(max-width:600px){.dates{width:100%}.dates .dlabel{flex:1;order:-1;flex-basis:100%;text-align:left}.dates .hbtn{flex:1}.actions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.who{grid-column:1/-1}.psel{flex:1;max-width:none}.actions .hbtn{white-space:nowrap;padding:6px 4px;font-size:13.5px}.bio .v{font-size:17px}.bio .v small{display:none}.sumin{grid-template-columns:minmax(0,1fr);justify-items:stretch}.ring{margin:0 auto}.vit{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){.dates{width:100%}.dates .dlabel{flex:1;order:-1;flex-basis:100%;text-align:left}.dates .hbtn{flex:1}.actions{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.who{grid-column:1/-1}.psel{flex:1;max-width:none}.actions .hbtn{white-space:nowrap;padding:6px 4px;font-size:13.5px}.bio .v{font-size:17px}.bio .v small{display:none}.sumin{grid-template-columns:minmax(0,1fr);justify-items:stretch}.ring{margin:0 auto}.vit{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tot{grid-template-columns:repeat(3,minmax(0,1fr))}.charts{grid-template-columns:minmax(0,1fr)}.dlabel{min-width:0}table{font-size:13px}
  .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}
  .stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12px}}
@@ -170,6 +170,7 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
   <div class="actions">
    <span class="who"><span id="personDot" class="pdot"></span><label for="person" class="sr">Person</label><select id="person" class="psel"></select></span>
    <button class="hbtn" id="peopleBtn">People</button>
+   <button class="hbtn" id="acctBtn">Sign in</button>
    <button class="hbtn" id="targetsBtn">Targets</button>
    <button class="hbtn" id="aiBtn">Claude AI</button>
    <button class="hbtn hl" id="exportBtn">Export CSV</button>
@@ -292,6 +293,13 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
  <div id="peopleList"></div>
  <div class="row" style="margin-top:12px"><div><label for="newPerson">Add a person</label><input type="text" id="newPerson" maxlength="30" placeholder="e.g. Asha"></div><button class="btn pri" id="addPerson" style="flex:0 0 auto">Add person</button></div>
  <div class="acts"><button class="btn" data-close>Done</button></div>
+</div></div>
+
+<div class="modal" id="mAcct" role="dialog" aria-modal="true" aria-labelledby="acH"><div class="mbox">
+ <h2 id="acH">Account</h2>
+ <div id="acctBody"></div>
+ <p class="hint" id="acctMsg" role="status" aria-live="polite"></p>
+ <div class="acts"><button class="btn" data-close>Close</button></div>
 </div></div>
 
 <div class="modal" id="mCSV" role="dialog" aria-modal="true" aria-labelledby="cH"><div class="mbox">
@@ -641,7 +649,7 @@ if(!ROOT.people.some(x=>x.id===ROOT.active))ROOT.active=ROOT.people[0].id;
 ROOT.ai={key:(ROOT.ai&&ROOT.ai.provider==='anthropic'&&ROOT.ai.key)||'',provider:'anthropic'};
 function fixPerson(x){x.name=String(x.name||'Person').slice(0,30);x.targets={...DEF_T,...(x.targets||{})};x.days=x.days||{};x.presets=x.presets||[];return x}
 let S=ROOT.people.find(x=>x.id===ROOT.active);
-const save=()=>store.set(KEY,JSON.stringify(ROOT));
+const save=()=>{store.set(KEY,JSON.stringify(ROOT));if(typeof cloudQueue==='function')cloudQueue()};
 const PCOL=['#e9a514','#5fc39f','#83b2ff','#f08bb8','#c3e06b','#b99bff','#ff8a70','#7fd6dc'];
 const pColor=x=>PCOL[ROOT.people.indexOf(x)%PCOL.length];
 function switchPerson(id){const x=ROOT.people.find(y=>y.id===id);if(!x)return;S=x;ROOT.active=id;save();renderAll();renderPeopleSelect();if(!$('view-trends').hidden)renderTrends();if(!$('view-ideas').hidden)renderIdeas()}
@@ -950,6 +958,102 @@ $('peopleList').addEventListener('click',e=>{const u=e.target.closest('[data-use
 $('dayMeals').addEventListener('change',e=>{const s2=e.target.closest('[data-copy]');if(!s2||!s2.value)return;const m=day(cur).meals.find(x=>x.id===s2.dataset.copy);const to=ROOT.people.find(x=>x.id===s2.value);
  if(m&&to){(to.days[cur]=to.days[cur]||{meals:[],vitals:{}}).meals.push({...JSON.parse(JSON.stringify(m)),id:uid(),ts:Date.now()});save();toast('Copied to '+to.name)}s2.value=''});
 
+/* ---------------- Accounts & cloud sync (Supabase) ----------------
+   Optional. Username + email + password sign-up with email verification. Each user's data is one row,
+   protected by row-level security so only that user can read or write it (see supabase-setup.sql).
+   Fill in SB_URL and SB_KEY (project URL + publishable/anon key — public values, safe in the page). */
+const SB_URL='';const SB_KEY='';
+const SB_JS='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
+const SITE=location.origin+location.pathname;
+let sb=null,user=null,acctView='signin',cloudT=null,cloudBusy=false,recovery=false,pendingChoice=null;
+const uname=()=>user&&(user.user_metadata&&user.user_metadata.username||user.email)||'';
+const acctMsg=(t,bad)=>{const m=$('acctMsg');m.textContent=t||'';m.style.color=bad?'var(--bad)':''};
+function cloudData(){const o={v:ROOT.v||2,people:ROOT.people,active:ROOT.active};return o}
+function hasLocalData(){return ROOT.people.some(x=>Object.values(x.days).some(d=>d.meals.length||d.vitals&&(d.vitals.sys||d.vitals.weight||d.vitals.hr))||x.presets.length)}
+function loadSB(){return new Promise((res,rej)=>{if(window.supabase)return res();const sc=document.createElement('script');sc.src=SB_JS;sc.onload=()=>res();sc.onerror=()=>rej(new Error('Could not load the sign-in library'));document.head.appendChild(sc)})}
+async function initCloud(){if(!SB_URL||!SB_KEY)return;
+ try{await loadSB();sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,detectSessionInUrl:true}});
+  sb.auth.onAuthStateChange((ev,session)=>{const was=user&&user.id;user=session?session.user:null;renderAcctBtn();
+   if(ev==='PASSWORD_RECOVERY'){recovery=true;acctView='newpass';openAcct()}
+   if(user&&user.id!==was)setTimeout(()=>cloudPull(true),0)});
+  const {data}=await sb.auth.getSession();user=data.session?data.session.user:null;renderAcctBtn();if(user)cloudPull(true);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)cloudPull(false)})
+ }catch(e){sb=null;renderAcctBtn()}}
+function renderAcctBtn(){const b=$('acctBtn');b.textContent=user?('☁ '+uname()).slice(0,18):'Sign in';b.title=user?'Signed in — data syncs to your account':'Create an account to sync across devices'}
+async function cloudPull(first){if(!sb||!user||cloudBusy)return;cloudBusy=true;
+ try{const {data,error}=await sb.from('vitalplate_data').select('data,updated_at').eq('user_id',user.id).maybeSingle();if(error)throw error;
+  const mine=ROOT.cloud&&ROOT.cloud.uid===user.id;
+  if(!data){cloudBusy=false;await cloudPush();return}
+  if(mine){if(new Date(data.updated_at)>new Date(ROOT.cloud.at||0))applyRemote(data)}
+  else if(first&&hasLocalData()){pendingChoice=data;acctView='choose';openAcct()}
+  else applyRemote(data)
+ }catch(e){toast('Cloud sync failed: '+(e.message||e))}
+ cloudBusy=false}
+function applyRemote(row){const d=row.data||{};if(!Array.isArray(d.people)||!d.people.length)return;
+ ROOT.people=d.people.map(fixPerson);ROOT.active=ROOT.people.some(x=>x.id===d.active)?d.active:ROOT.people[0].id;ROOT.cloud={uid:user.id,at:row.updated_at};
+ S=ROOT.people.find(x=>x.id===ROOT.active);store.set(KEY,JSON.stringify(ROOT));renderPeopleSelect();renderAll();if(!$('view-ideas').hidden)renderIdeas()}
+async function cloudPush(){if(!sb||!user)return;const at=new Date().toISOString();
+ const {error}=await sb.from('vitalplate_data').upsert({user_id:user.id,data:cloudData(),updated_at:at});
+ if(error){toast('Cloud save failed: '+error.message);return}
+ ROOT.cloud={uid:user.id,at};store.set(KEY,JSON.stringify(ROOT));if($('mAcct').classList.contains('open')&&acctView==='account')renderAcct()}
+function cloudQueue(){if(!sb||!user||pendingChoice)return;clearTimeout(cloudT);cloudT=setTimeout(cloudPush,1500)}
+function openAcct(){acctMsg('');renderAcct();openM('mAcct')}
+function renderAcct(){const B=$('acctBody');
+ if(!SB_URL||!SB_KEY){B.innerHTML=`<p>Accounts aren't switched on yet. Until they are, everything is saved in this browser only.</p><p class="hint">To switch them on, the app owner adds the cloud project's URL and public key to the app.</p>`;return}
+ if(!sb){B.innerHTML=`<p>Couldn't reach the sign-in service from here. If you're viewing VitalPlate inside claude.ai, open the GitHub Pages site instead.</p>`;return}
+ if(acctView==='choose'&&pendingChoice){B.innerHTML=`<p>This device already has VitalPlate data, and your account has saved data too. Which should we keep?</p>
+  <div class="row"><button class="btn pri" id="useCloud">Use my account's data</button><button class="btn" id="useLocal">Upload this device's data</button></div>
+  <p class="hint">Uploading replaces what's saved in your account. Using your account's data replaces what's on this device.</p>`;return}
+ if(acctView==='newpass'){B.innerHTML=`<form id="fNew"><div class="f"><label for="np1">New password</label><input type="password" id="np1" autocomplete="new-password" minlength="8" required></div>
+  <div class="f"><label for="np2">Repeat new password</label><input type="password" id="np2" autocomplete="new-password" minlength="8" required></div><button class="btn pri">Set new password</button></form>`;return}
+ if(user){B.innerHTML=`<p>Signed in as <b>${esc(uname())}</b> <span class="hint">(${esc(user.email)})</span></p>
+  <p class="hint">Your people, meals and vitals sync to your account and are private to you. Last synced: ${ROOT.cloud&&ROOT.cloud.uid===user.id?esc(new Date(ROOT.cloud.at).toLocaleString('en-IN')):'not yet'}.</p>
+  <div class="row"><button class="btn pri" id="syncNow">Sync now</button><button class="btn" id="signOut">Sign out</button></div>
+  <label style="font-weight:500;margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="wipeLocal"> When signing out, also remove the data from this device</label>`;return}
+ const tabs=`<div class="filters" role="tablist"><button data-av="signin" aria-pressed="${acctView==='signin'}">Sign in</button><button data-av="signup" aria-pressed="${acctView==='signup'}">Create account</button></div>`;
+ if(acctView==='signup')B.innerHTML=tabs+`<form id="fUp" novalidate>
+  <div class="f"><label for="uName">Username</label><input type="text" id="uName" autocomplete="username" maxlength="20" placeholder="e.g. sanjay_b" required><div class="hint">3–20 letters, numbers or _</div></div>
+  <div class="f"><label for="uEmail">Email</label><input type="text" inputmode="email" id="uEmail" autocomplete="email" required></div>
+  <div class="f"><label for="uPw">Password</label><input type="password" id="uPw" autocomplete="new-password" minlength="8" required><div class="hint">At least 8 characters</div></div>
+  <div class="f"><label for="uPw2">Repeat password</label><input type="password" id="uPw2" autocomplete="new-password" required></div>
+  <button class="btn pri">Create account</button></form>`;
+ else if(acctView==='forgot')B.innerHTML=tabs+`<form id="fForgot"><div class="f"><label for="fEmail">Email</label><input type="text" inputmode="email" id="fEmail" autocomplete="email" required></div><button class="btn pri">Send reset link</button></form>`;
+ else B.innerHTML=tabs+`<form id="fIn">
+  <div class="f"><label for="iEmail">Email</label><input type="text" inputmode="email" id="iEmail" autocomplete="email" required></div>
+  <div class="f"><label for="iPw">Password</label><input type="password" id="iPw" autocomplete="current-password" required></div>
+  <div class="row"><button class="btn pri">Sign in</button><button type="button" class="btn" data-av="forgot" style="flex:0 1 auto">Forgot password</button></div>
+  <div id="resendBox"></div></form>`}
+const emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+$('acctBtn').onclick=openAcct;
+$('acctBody').addEventListener('click',async e=>{const av=e.target.closest('[data-av]');if(av){acctView=av.dataset.av;acctMsg('');renderAcct();return}
+ const id=e.target.id;
+ if(id==='syncNow'){acctMsg('Syncing…');await cloudPull(false);await cloudPush();acctMsg('Synced.')}
+ if(id==='signOut'){const wipe=$('wipeLocal').checked;await sb.auth.signOut();user=null;renderAcctBtn();
+  if(wipe){try{localStorage.removeItem(KEY)}catch(_){}location.reload();return}
+  delete ROOT.cloud;store.set(KEY,JSON.stringify(ROOT));acctView='signin';renderAcct();acctMsg('Signed out. Data stays on this device.')}
+ if(id==='useCloud'&&pendingChoice){applyRemote(pendingChoice);pendingChoice=null;acctView='account';renderAcct();acctMsg('Loaded your account\'s data.')}
+ if(id==='useLocal'&&pendingChoice){pendingChoice=null;await cloudPush();acctView='account';renderAcct();acctMsg('Uploaded this device\'s data to your account.')}
+ if(id==='resend'){const em=$('iEmail').value.trim();const {error}=await sb.auth.resend({type:'signup',email:em,options:{emailRedirectTo:SITE}});acctMsg(error?error.message:'Verification email sent again. Check your inbox and spam folder.',!!error)}});
+$('acctBody').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const btn=f.querySelector('button.pri');btn.disabled=true;acctMsg('');
+ try{
+  if(f.id==='fUp'){const un=$('uName').value.trim().toLowerCase(),em=$('uEmail').value.trim(),pw=$('uPw').value;
+   if(!/^[a-z0-9_]{3,20}$/.test(un))throw new Error('Username must be 3–20 letters, numbers or _');
+   if(!emailOk(em))throw new Error('Enter a valid email address');
+   if(pw.length<8)throw new Error('Password must be at least 8 characters');
+   if(pw!==$('uPw2').value)throw new Error('The two passwords don\'t match');
+   const {data:free,error:e1}=await sb.rpc('username_available',{name:un});if(e1)throw e1;if(!free)throw new Error('That username is taken — try another');
+   const {error}=await sb.auth.signUp({email:em,password:pw,options:{data:{username:un},emailRedirectTo:SITE}});if(error)throw error;
+   acctView='signin';renderAcct();$('iEmail').value=em;acctMsg('Account created. We\'ve sent a verification link to '+em+'. Open it, then sign in here.')}
+  if(f.id==='fIn'){const em=$('iEmail').value.trim();const {error}=await sb.auth.signInWithPassword({email:em,password:$('iPw').value});
+   if(error){if(/confirm/i.test(error.message)){$('resendBox').innerHTML='<button type="button" class="btn sm" id="resend" style="margin-top:8px">Resend verification email</button>';throw new Error('Please verify your email first — check your inbox for the link.')}throw new Error(error.message==='Invalid login credentials'?'Email or password is wrong':error.message)}
+   acctView='account';renderAcct();acctMsg('Signed in.')}
+  if(f.id==='fForgot'){const em=$('fEmail').value.trim();if(!emailOk(em))throw new Error('Enter a valid email address');
+   const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:SITE});if(error)throw error;acctMsg('If that email has an account, a reset link is on its way.')}
+  if(f.id==='fNew'){const a=$('np1').value;if(a.length<8)throw new Error('Password must be at least 8 characters');if(a!==$('np2').value)throw new Error('The two passwords don\'t match');
+   const {error}=await sb.auth.updateUser({password:a});if(error)throw error;recovery=false;acctView='account';renderAcct();acctMsg('Password updated.')}
+ }catch(err){acctMsg(err.message||String(err),true)}
+ const b2=f.isConnected&&f.querySelector('button.pri');if(b2)b2.disabled=false});
+
 /* ---------------- Init ---------------- */
 renderPeopleSelect();
 if(ROOT.draft&&ROOT.draft.desc){E.slot=ROOT.draft.slot||E.slot;$('slot').value=E.slot;E.desc=ROOT.draft.desc;$('desc').value=E.desc;E.headingEdited=!!ROOT.draft.headingEdited;reparse();if(E.headingEdited){E.heading=ROOT.draft.heading;$('heading').value=E.heading}}
@@ -957,6 +1061,7 @@ else renderLive();
 renderAll();showTab(location.hash.slice(1));
 if(!store.persistent())toast('Storage is off in this viewer — data lasts until you close the tab');
 window.__vp={parseMeal};
+initCloud();
 }
 </script>
 </body>
