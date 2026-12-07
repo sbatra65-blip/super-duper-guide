@@ -958,56 +958,60 @@ $('peopleList').addEventListener('click',e=>{const u=e.target.closest('[data-use
 $('dayMeals').addEventListener('change',e=>{const s2=e.target.closest('[data-copy]');if(!s2||!s2.value)return;const m=day(cur).meals.find(x=>x.id===s2.dataset.copy);const to=ROOT.people.find(x=>x.id===s2.value);
  if(m&&to){(to.days[cur]=to.days[cur]||{meals:[],vitals:{}}).meals.push({...JSON.parse(JSON.stringify(m)),id:uid(),ts:Date.now()});save();toast('Copied to '+to.name)}s2.value=''});
 
-/* ---------------- Accounts & cloud sync (Supabase) ----------------
-   Optional. Username + email + password sign-up with email verification. Each user's data is one row,
-   protected by row-level security so only that user can read or write it (see supabase-setup.sql).
-   Fill in SB_URL and SB_KEY (project URL + publishable/anon key — public values, safe in the page). */
-const SB_URL='';const SB_KEY='';
-const SB_JS='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
+/* ---------------- Accounts & cloud sync (own server: Cloudflare Worker + D1 SQLite) ----------------
+   Optional. Username + email + password, email verification, password reset. Each user's data is one
+   private row on the server. Set API_BASE to the Worker's address to switch accounts on. */
+const API_BASE='';
+const SKEY='vitalplate.session';
 const SITE=location.origin+location.pathname;
-let sb=null,user=null,acctView='signin',cloudT=null,cloudBusy=false,recovery=false,pendingChoice=null;
-const uname=()=>user&&(user.user_metadata&&user.user_metadata.username||user.email)||'';
+let auth=null,acctView='signin',cloudT=null,cloudBusy=false,pendingChoice=null,resetToken=null;
+try{auth=JSON.parse(store.get(SKEY)||'null')}catch(_){auth=null}
+const user=()=>auth&&auth.user;
+const uname=()=>user()?user().username:'';
 const acctMsg=(t,bad)=>{const m=$('acctMsg');m.textContent=t||'';m.style.color=bad?'var(--bad)':''};
-function cloudData(){const o={v:ROOT.v||2,people:ROOT.people,active:ROOT.active};return o}
+const setAuth=a=>{auth=a;store.set(SKEY,JSON.stringify(a));renderAcctBtn()};
+function cloudData(){return{v:ROOT.v||2,people:ROOT.people,active:ROOT.active}}
 function hasLocalData(){return ROOT.people.some(x=>Object.values(x.days).some(d=>d.meals.length||d.vitals&&(d.vitals.sys||d.vitals.weight||d.vitals.hr))||x.presets.length)}
-function loadSB(){return new Promise((res,rej)=>{if(window.supabase)return res();const sc=document.createElement('script');sc.src=SB_JS;sc.onload=()=>res();sc.onerror=()=>rej(new Error('Could not load the sign-in library'));document.head.appendChild(sc)})}
-async function initCloud(){if(!SB_URL||!SB_KEY)return;
- try{await loadSB();sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,detectSessionInUrl:true}});
-  sb.auth.onAuthStateChange((ev,session)=>{const was=user&&user.id;user=session?session.user:null;renderAcctBtn();
-   if(ev==='PASSWORD_RECOVERY'){recovery=true;acctView='newpass';openAcct()}
-   if(user&&user.id!==was)setTimeout(()=>cloudPull(true),0)});
-  const {data}=await sb.auth.getSession();user=data.session?data.session.user:null;renderAcctBtn();if(user)cloudPull(true);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)cloudPull(false)})
- }catch(e){sb=null;renderAcctBtn()}}
-function renderAcctBtn(){const b=$('acctBtn');b.textContent=user?('☁ '+uname()).slice(0,18):'Sign in';b.title=user?'Signed in — data syncs to your account':'Create an account to sync across devices'}
-async function cloudPull(first){if(!sb||!user||cloudBusy)return;cloudBusy=true;
- try{const {data,error}=await sb.from('vitalplate_data').select('data,updated_at').eq('user_id',user.id).maybeSingle();if(error)throw error;
-  const mine=ROOT.cloud&&ROOT.cloud.uid===user.id;
-  if(!data){cloudBusy=false;await cloudPush();return}
-  if(mine){if(new Date(data.updated_at)>new Date(ROOT.cloud.at||0))applyRemote(data)}
-  else if(first&&hasLocalData()){pendingChoice=data;acctView='choose';openAcct()}
-  else applyRemote(data)
- }catch(e){toast('Cloud sync failed: '+(e.message||e))}
+async function api(path,method='GET',body){const h={'content-type':'application/json'};if(auth&&auth.token)h.authorization='Bearer '+auth.token;
+ let r;try{r=await fetch(API_BASE.replace(/\/$/,'')+path,{method,headers:h,body:body?JSON.stringify(body):undefined})}catch(_){throw Object.assign(new Error('Can\'t reach the VitalPlate server — check your internet connection.'),{net:1})}
+ const j=await r.json().catch(()=>({}));
+ if(r.status===401&&auth&&path.startsWith('/api/')&&!['/api/login'].includes(path)){setAuth(null)}
+ if(!r.ok)throw Object.assign(new Error(j.error||('Error '+r.status)),{status:r.status,info:j});return j}
+async function initCloud(){renderAcctBtn();if(!API_BASE)return;
+ const q=new URLSearchParams(location.search);const vt=q.get('verify'),rt=q.get('reset');
+ if(vt||rt){q.delete('verify');q.delete('reset');try{history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}catch(_){}}
+ if(vt){try{const j=await api('/api/verify','POST',{token:vt});setAuth({token:j.token,user:j.user});acctView='account';openAcct();acctMsg('Email verified — you\'re signed in.');cloudPull(true)}
+  catch(e){acctView='signin';openAcct();acctMsg(e.message,true)}return}
+ if(rt){resetToken=rt;acctView='newpass';openAcct();return}
+ if(user())cloudPull(true);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user())cloudPull(false)})}
+function renderAcctBtn(){const b=$('acctBtn');b.textContent=user()?('☁ '+uname()).slice(0,18):'Sign in';b.title=user()?'Signed in — data syncs to your account':'Create an account to sync across devices'}
+async function cloudPull(first){if(!API_BASE||!user()||cloudBusy)return;cloudBusy=true;
+ try{const row=await api('/api/data');const mine=ROOT.cloud&&ROOT.cloud.user===uname();
+  if(!row.data){cloudBusy=false;await cloudPush();return}
+  if(mine){if(new Date(row.updated_at)>new Date(ROOT.cloud.at||0))applyRemote(row)}
+  else if(first&&hasLocalData()){pendingChoice=row;acctView='choose';openAcct()}
+  else applyRemote(row)
+ }catch(e){if(!e.net)toast('Cloud sync failed: '+e.message)}
  cloudBusy=false}
 function applyRemote(row){const d=row.data||{};if(!Array.isArray(d.people)||!d.people.length)return;
- ROOT.people=d.people.map(fixPerson);ROOT.active=ROOT.people.some(x=>x.id===d.active)?d.active:ROOT.people[0].id;ROOT.cloud={uid:user.id,at:row.updated_at};
+ ROOT.people=d.people.map(fixPerson);ROOT.active=ROOT.people.some(x=>x.id===d.active)?d.active:ROOT.people[0].id;ROOT.cloud={user:uname(),at:row.updated_at};
  S=ROOT.people.find(x=>x.id===ROOT.active);store.set(KEY,JSON.stringify(ROOT));renderPeopleSelect();renderAll();if(!$('view-ideas').hidden)renderIdeas()}
-async function cloudPush(){if(!sb||!user)return;const at=new Date().toISOString();
- const {error}=await sb.from('vitalplate_data').upsert({user_id:user.id,data:cloudData(),updated_at:at});
- if(error){toast('Cloud save failed: '+error.message);return}
- ROOT.cloud={uid:user.id,at};store.set(KEY,JSON.stringify(ROOT));if($('mAcct').classList.contains('open')&&acctView==='account')renderAcct()}
-function cloudQueue(){if(!sb||!user||pendingChoice)return;clearTimeout(cloudT);cloudT=setTimeout(cloudPush,1500)}
+async function cloudPush(){if(!API_BASE||!user())return;
+ try{const j=await api('/api/data','PUT',{data:cloudData()});ROOT.cloud={user:uname(),at:j.updated_at};store.set(KEY,JSON.stringify(ROOT));
+  if($('mAcct').classList.contains('open')&&acctView==='account')renderAcct()}
+ catch(e){if(!e.net)toast('Cloud save failed: '+e.message)}}
+function cloudQueue(){if(!API_BASE||!user()||pendingChoice)return;clearTimeout(cloudT);cloudT=setTimeout(cloudPush,1500)}
 function openAcct(){acctMsg('');renderAcct();openM('mAcct')}
 function renderAcct(){const B=$('acctBody');
- if(!SB_URL||!SB_KEY){B.innerHTML=`<p>Accounts aren't switched on yet. Until they are, everything is saved in this browser only.</p><p class="hint">To switch them on, the app owner adds the cloud project's URL and public key to the app.</p>`;return}
- if(!sb){B.innerHTML=`<p>Couldn't reach the sign-in service from here. If you're viewing VitalPlate inside claude.ai, open the GitHub Pages site instead.</p>`;return}
+ if(!API_BASE){B.innerHTML=`<p>Accounts aren't switched on yet. Until they are, everything is saved in this browser only.</p>`;return}
  if(acctView==='choose'&&pendingChoice){B.innerHTML=`<p>This device already has VitalPlate data, and your account has saved data too. Which should we keep?</p>
   <div class="row"><button class="btn pri" id="useCloud">Use my account's data</button><button class="btn" id="useLocal">Upload this device's data</button></div>
   <p class="hint">Uploading replaces what's saved in your account. Using your account's data replaces what's on this device.</p>`;return}
- if(acctView==='newpass'){B.innerHTML=`<form id="fNew"><div class="f"><label for="np1">New password</label><input type="password" id="np1" autocomplete="new-password" minlength="8" required></div>
+ if(acctView==='newpass'){B.innerHTML=`<form id="fNew"><p>Choose a new password.</p><div class="f"><label for="np1">New password</label><input type="password" id="np1" autocomplete="new-password" minlength="8" required></div>
   <div class="f"><label for="np2">Repeat new password</label><input type="password" id="np2" autocomplete="new-password" minlength="8" required></div><button class="btn pri">Set new password</button></form>`;return}
- if(user){B.innerHTML=`<p>Signed in as <b>${esc(uname())}</b> <span class="hint">(${esc(user.email)})</span></p>
-  <p class="hint">Your people, meals and vitals sync to your account and are private to you. Last synced: ${ROOT.cloud&&ROOT.cloud.uid===user.id?esc(new Date(ROOT.cloud.at).toLocaleString('en-IN')):'not yet'}.</p>
+ if(user()){B.innerHTML=`<p>Signed in as <b>${esc(uname())}</b> <span class="hint">(${esc(user().email)})</span></p>
+  <p class="hint">Your people, meals and vitals sync to your account and are private to you. Last synced: ${ROOT.cloud&&ROOT.cloud.user===uname()?esc(new Date(ROOT.cloud.at).toLocaleString('en-IN')):'not yet'}.</p>
   <div class="row"><button class="btn pri" id="syncNow">Sync now</button><button class="btn" id="signOut">Sign out</button></div>
   <label style="font-weight:500;margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="wipeLocal"> When signing out, also remove the data from this device</label>`;return}
  const tabs=`<div class="filters" role="tablist"><button data-av="signin" aria-pressed="${acctView==='signin'}">Sign in</button><button data-av="signup" aria-pressed="${acctView==='signup'}">Create account</button></div>`;
@@ -1019,21 +1023,23 @@ function renderAcct(){const B=$('acctBody');
   <button class="btn pri">Create account</button></form>`;
  else if(acctView==='forgot')B.innerHTML=tabs+`<form id="fForgot"><div class="f"><label for="fEmail">Email</label><input type="text" inputmode="email" id="fEmail" autocomplete="email" required></div><button class="btn pri">Send reset link</button></form>`;
  else B.innerHTML=tabs+`<form id="fIn">
-  <div class="f"><label for="iEmail">Email</label><input type="text" inputmode="email" id="iEmail" autocomplete="email" required></div>
+  <div class="f"><label for="iLogin">Username or email</label><input type="text" id="iLogin" autocomplete="username" required></div>
   <div class="f"><label for="iPw">Password</label><input type="password" id="iPw" autocomplete="current-password" required></div>
   <div class="row"><button class="btn pri">Sign in</button><button type="button" class="btn" data-av="forgot" style="flex:0 1 auto">Forgot password</button></div>
   <div id="resendBox"></div></form>`}
 const emailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-$('acctBtn').onclick=openAcct;
+$('acctBtn').onclick=()=>{if(user()&&acctView!=='choose')acctView='account';openAcct()};
 $('acctBody').addEventListener('click',async e=>{const av=e.target.closest('[data-av]');if(av){acctView=av.dataset.av;acctMsg('');renderAcct();return}
  const id=e.target.id;
- if(id==='syncNow'){acctMsg('Syncing…');await cloudPull(false);await cloudPush();acctMsg('Synced.')}
- if(id==='signOut'){const wipe=$('wipeLocal').checked;await sb.auth.signOut();user=null;renderAcctBtn();
-  if(wipe){try{localStorage.removeItem(KEY)}catch(_){}location.reload();return}
-  delete ROOT.cloud;store.set(KEY,JSON.stringify(ROOT));acctView='signin';renderAcct();acctMsg('Signed out. Data stays on this device.')}
- if(id==='useCloud'&&pendingChoice){applyRemote(pendingChoice);pendingChoice=null;acctView='account';renderAcct();acctMsg('Loaded your account\'s data.')}
- if(id==='useLocal'&&pendingChoice){pendingChoice=null;await cloudPush();acctView='account';renderAcct();acctMsg('Uploaded this device\'s data to your account.')}
- if(id==='resend'){const em=$('iEmail').value.trim();const {error}=await sb.auth.resend({type:'signup',email:em,options:{emailRedirectTo:SITE}});acctMsg(error?error.message:'Verification email sent again. Check your inbox and spam folder.',!!error)}});
+ try{
+  if(id==='syncNow'){acctMsg('Syncing…');await cloudPull(false);await cloudPush();acctMsg('Synced.')}
+  if(id==='signOut'){const wipe=$('wipeLocal').checked;api('/api/logout','POST').catch(()=>{});setAuth(null);
+   if(wipe){try{localStorage.removeItem(KEY);localStorage.removeItem(SKEY)}catch(_){}location.reload();return}
+   acctView='signin';renderAcct();acctMsg('Signed out. Data stays on this device.')}
+  if(id==='useCloud'&&pendingChoice){applyRemote(pendingChoice);pendingChoice=null;acctView='account';renderAcct();acctMsg('Loaded your account\'s data.')}
+  if(id==='useLocal'&&pendingChoice){pendingChoice=null;await cloudPush();acctView='account';renderAcct();acctMsg('Uploaded this device\'s data to your account.')}
+  if(id==='resend'){await api('/api/resend','POST',{login:$('iLogin').value.trim()});acctMsg('Verification email sent again. Check your inbox and spam folder.')}
+ }catch(err){acctMsg(err.message,true)}});
 $('acctBody').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const btn=f.querySelector('button.pri');btn.disabled=true;acctMsg('');
  try{
   if(f.id==='fUp'){const un=$('uName').value.trim().toLowerCase(),em=$('uEmail').value.trim(),pw=$('uPw').value;
@@ -1041,16 +1047,14 @@ $('acctBody').addEventListener('submit',async e=>{e.preventDefault();const f=e.t
    if(!emailOk(em))throw new Error('Enter a valid email address');
    if(pw.length<8)throw new Error('Password must be at least 8 characters');
    if(pw!==$('uPw2').value)throw new Error('The two passwords don\'t match');
-   const {data:free,error:e1}=await sb.rpc('username_available',{name:un});if(e1)throw e1;if(!free)throw new Error('That username is taken — try another');
-   const {error}=await sb.auth.signUp({email:em,password:pw,options:{data:{username:un},emailRedirectTo:SITE}});if(error)throw error;
-   acctView='signin';renderAcct();$('iEmail').value=em;acctMsg('Account created. We\'ve sent a verification link to '+em+'. Open it, then sign in here.')}
-  if(f.id==='fIn'){const em=$('iEmail').value.trim();const {error}=await sb.auth.signInWithPassword({email:em,password:$('iPw').value});
-   if(error){if(/confirm/i.test(error.message)){$('resendBox').innerHTML='<button type="button" class="btn sm" id="resend" style="margin-top:8px">Resend verification email</button>';throw new Error('Please verify your email first — check your inbox for the link.')}throw new Error(error.message==='Invalid login credentials'?'Email or password is wrong':error.message)}
-   acctView='account';renderAcct();acctMsg('Signed in.')}
+   await api('/api/signup','POST',{username:un,email:em,password:pw});
+   acctView='signin';renderAcct();$('iLogin').value=un;acctMsg('Almost done. We\'ve sent a verification link to '+em+'. Open it on this device to finish (check spam too).')}
+  if(f.id==='fIn'){try{const j=await api('/api/login','POST',{login:$('iLogin').value.trim(),password:$('iPw').value});setAuth({token:j.token,user:j.user});acctView='account';renderAcct();acctMsg('Signed in.');cloudPull(true)}
+   catch(err){if(err.info&&err.info.unverified)$('resendBox').innerHTML='<button type="button" class="btn sm" id="resend" style="margin-top:8px">Resend verification email</button>';throw err}}
   if(f.id==='fForgot'){const em=$('fEmail').value.trim();if(!emailOk(em))throw new Error('Enter a valid email address');
-   const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:SITE});if(error)throw error;acctMsg('If that email has an account, a reset link is on its way.')}
+   await api('/api/forgot','POST',{email:em});acctMsg('If that email has an account, a reset link is on its way. It works for 1 hour.')}
   if(f.id==='fNew'){const a=$('np1').value;if(a.length<8)throw new Error('Password must be at least 8 characters');if(a!==$('np2').value)throw new Error('The two passwords don\'t match');
-   const {error}=await sb.auth.updateUser({password:a});if(error)throw error;recovery=false;acctView='account';renderAcct();acctMsg('Password updated.')}
+   const j=await api('/api/reset','POST',{token:resetToken,password:a});resetToken=null;setAuth({token:j.token,user:j.user});acctView='account';renderAcct();acctMsg('Password updated — you\'re signed in.');cloudPull(true)}
  }catch(err){acctMsg(err.message||String(err),true)}
  const b2=f.isConnected&&f.querySelector('button.pri');if(b2)b2.disabled=false});
 

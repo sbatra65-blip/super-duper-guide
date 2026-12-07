@@ -1,0 +1,15 @@
+# Optional: deploy from the command line with `npx wrangler deploy` (the dashboard paste method works too).
+name = "vitalplate-api"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vitalplate-db"
+database_id = "f7bd0159-8f97-4ae4-8447-7729175bc5dd"
+
+[vars]
+SITE_URL = "https://sbatra65-blip.github.io/super-duper-guide/"
+ALLOWED_ORIGIN = "https://sbatra65-blip.github.io"
+# MAIL_FROM = "your-verified-sender@example.com"
+# BREVO_API_KEY is a secret: npx wrangler secret put BREVO_API_KEY
