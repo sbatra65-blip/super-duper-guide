@@ -159,7 +159,7 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
 .view[hidden]{display:none}
 .saltok{font-size:13px;color:var(--ok);font-weight:600}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.sumin{grid-template-columns:auto minmax(0,1fr)}.bio{grid-column:1/-1}}
-@media(max-width:600px){.dates{width:100%}.dates .dlabel{flex:1;order:-1;flex-basis:100%;text-align:left}.dates .hbtn{flex:1}.actions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.who{grid-column:1/-1}.psel{flex:1;max-width:none}.actions .hbtn{white-space:nowrap;padding:6px 4px;font-size:13.5px}.bio .v{font-size:17px}.bio .v small{display:none}.sumin{grid-template-columns:minmax(0,1fr);justify-items:stretch}.ring{margin:0 auto}.vit{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){.dates{width:100%}.dates .dlabel{flex:1;order:-1;flex-basis:100%;text-align:left}.dates .hbtn{flex:1}.actions{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.actions .hbtn{grid-column:span 2}.actions #pwBtn,.actions #logoutBtn{grid-column:span 3}.who{grid-column:1/-1}.psel{flex:1;max-width:none}.actions .hbtn{white-space:nowrap;padding:6px 4px;font-size:13.5px}.bio .v{font-size:17px}.bio .v small{display:none}.sumin{grid-template-columns:minmax(0,1fr);justify-items:stretch}.ring{margin:0 auto}.vit{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tot{grid-template-columns:repeat(3,minmax(0,1fr))}.charts{grid-template-columns:minmax(0,1fr)}.dlabel{min-width:0}table{font-size:13px}
  .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}
  .stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12px}}
@@ -181,7 +181,7 @@ details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--leaf
    <button class="hbtn" id="targetsBtn">Targets</button>
    <button class="hbtn" id="aiBtn">Claude AI</button>
    <button class="hbtn hl" id="exportBtn">Export CSV</button>
-   <button class="hbtn" id="logoutBtn">Log out</button>
+   <button class="hbtn" id="pwBtn" title="Change password">Password</button><button class="hbtn" id="logoutBtn">Log out</button>
   </div>
  </div>
  <div class="wrap"><nav class="tabs" role="tablist">
@@ -977,11 +977,16 @@ function forget(){try{sessionStorage.removeItem(WHO);localStorage.removeItem(WHO
 const isAdmin=x=>!!x.admin;
 function enterAs(x,stay){S=x;ROOT.active=x.id;save();remember(x.id,stay);$('lock').hidden=true;document.body.style.overflow='';
  renderAll();renderPeopleSelect();if(!$('view-trends').hidden)renderTrends();if(!$('view-ideas').hidden)renderIdeas();resetEntry()}
-let lockSel=null;
+let lockSel=null,lockForgot=false,lastAdmin=null;
 function showLock(){forget();$('lock').hidden=false;document.body.style.overflow='hidden';$('lockMsg').textContent='';
  const anyLogin=ROOT.people.some(x=>x.login);
- if(!anyLogin){const x=ROOT.people[0];
+ if(lockForgot){$('lockBody').innerHTML=`<p><b>Reset all logins on this device?</b></p>
+  <p>This removes the username and password of <b>all ${ROOT.people.length} user${ROOT.people.length>1?'s':''}</b> (${esc(ROOT.people.map(x=>x.name).join(', '))}). Every meal, vital, target and saved meal stays exactly as it is.</p>
+  <p>Next, you'll create a new main-user login. Then everyone else sets a new password the next time they log in.</p>
+  <div class="row"><button class="btn del" id="lkWipe" style="border-color:var(--bad)">Yes, remove all passwords</button><button class="btn" id="lkBack" style="flex:0 1 auto">Cancel</button></div>`;return}
+ if(!anyLogin){const x=ROOT.people.find(y=>y.id===lockSel)||ROOT.people.find(y=>y.id===lastAdmin)||ROOT.people[0];lockSel=x.id;
   $('lockBody').innerHTML=`<p>Set up your login. You'll use it each time you open VitalPlate on this device.</p>
+  ${ROOT.people.length>1?`<p class="hint" style="margin-bottom:0">Which profile is yours?</p><div class="uchips">${ROOT.people.map(y=>`<button type="button" data-pick="${esc(y.id)}" aria-pressed="${y===x}"><span class="pdot" style="background:${pColor(y)}"></span>${esc(y.name)}</button>`).join('')}</div>`:''}
   <form id="lkSetup" autocomplete="off"><div class="f"><label for="lsName">Your name</label><input type="text" id="lsName" maxlength="30" value="${esc(x.name==='Me'?'':x.name)}" required></div>
   <div class="f"><label for="lsUser">Username</label><input type="text" id="lsUser" maxlength="20" autocomplete="username" required></div>
   <div class="f"><label for="lsPw">Password</label><input type="password" id="lsPw" autocomplete="new-password" required></div>
@@ -994,7 +999,7 @@ function showLock(){forget();$('lock').hidden=false;document.body.style.overflow
  ${sel?(sel.login?`<form id="lkIn"><input type="text" autocomplete="username" value="${esc(sel.login.u)}" hidden><div class="f"><label for="lkPw">Password for ${esc(sel.name)}</label><input type="password" id="lkPw" autocomplete="current-password" required></div>
   <label style="font-weight:500;display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="lkStay"> Stay signed in on this device</label>
   <button class="btn pri" style="width:100%">Log in</button></form>
-  <p class="hint">Forgot it? ${sel.admin?'Main user passwords can\'t be recovered — another user can\'t reset it.':'Ask the main user to reset it under Users.'}</p>`
+  <p class="hint">${sel.admin?'':'Forgot it? Ask the main user to reset it under Users. '}<button type="button" class="btn sm" id="lkForgot" style="margin-top:6px">Forgot password</button></p>`
  :`<form id="lkClaim" autocomplete="off"><p class="hint">${esc(sel.name)} doesn't have a login yet. Choose one now.</p>
   <div class="f"><label for="lcUser">Username</label><input type="text" id="lcUser" maxlength="20" required></div>
   <div class="f"><label for="lcPw">Password</label><input type="password" id="lcPw" autocomplete="new-password" required></div>
@@ -1003,11 +1008,15 @@ function showLock(){forget();$('lock').hidden=false;document.body.style.overflow
  const f=$('lkPw')||$('lcUser');if(f)setTimeout(()=>f.focus(),30)}
 function hasData(x){return Object.values(x.days).some(d=>d.meals.length||d.vitals&&(d.vitals.sys||d.vitals.weight||d.vitals.hr))}
 const lockErr=t=>{$('lockMsg').textContent=t};
-$('lockBody').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b){lockSel=b.dataset.pick;showLock()}});
+$('lockBody').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b){lockSel=b.dataset.pick;showLock();return}
+ if(e.target.id==='lkForgot'){lockForgot=true;showLock()}
+ if(e.target.id==='lkBack'){lockForgot=false;showLock()}
+ if(e.target.id==='lkWipe'){lastAdmin=(ROOT.people.find(x=>x.admin)||{}).id||null;ROOT.people.forEach(x=>{delete x.login;delete x.admin});save();forget();
+  lockForgot=false;lockSel=lastAdmin;showLock();toast('All passwords removed — your data is safe. Create the new main login.')}});
 const fails={};
 $('lockBody').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const btn=f.querySelector('button.pri');btn.disabled=true;lockErr('');
  try{
-  if(f.id==='lkSetup'){const x=ROOT.people[0];const name=$('lsName').value.trim();if(!name)throw new Error('Enter your name');
+  if(f.id==='lkSetup'){const x=ROOT.people.find(y=>y.id===lockSel)||ROOT.people[0];const name=$('lsName').value.trim();if(!name)throw new Error('Enter your name');
    const err=checkNew($('lsUser').value,$('lsPw').value,$('lsPw2').value,x);if(err)throw new Error(err);
    x.name=name.slice(0,30);x.admin=true;await setLogin(x,$('lsUser').value,$('lsPw').value);save();enterAs(x,false);toast('Login created')}
   if(f.id==='lkIn'){const x=ROOT.people.find(y=>y.id===lockSel);const n=fails[x.id]||0;
@@ -1025,16 +1034,19 @@ let delArm=null,resetFor=null;
 function renderPeople(){
  $('meBox').innerHTML=`<div class="prow"><span class="pdot" style="background:${pColor(S)}"></span><input type="text" id="meName" value="${esc(S.name)}" maxlength="30" aria-label="Your name"><span class="hint" style="white-space:nowrap">@${esc(S.login?S.login.u:'')}</span>${S.admin?'<span class="badge b-ok">Main user</span>':''}</div>
  <form id="chPw" class="row" style="margin-top:8px" autocomplete="off"><div><label for="cpOld">Current password</label><input type="password" id="cpOld" autocomplete="current-password" required></div>
- <div><label for="cpNew">New password</label><input type="password" id="cpNew" autocomplete="new-password" required></div><button class="btn" style="flex:0 0 auto">Change password</button></form>`;
+ <div><label for="cpNew">New password</label><input type="password" id="cpNew" autocomplete="new-password" required></div>
+ <div><label for="cpNew2">Repeat new password</label><input type="password" id="cpNew2" autocomplete="new-password" required></div><button class="btn pri" style="flex:0 0 auto">Change password</button></form>`;
  $('peopleList').innerHTML=ROOT.people.filter(x=>x!==S).map(x=>`<div class="prow"><span class="pdot" style="background:${pColor(x)}"></span><span style="flex:1">${esc(x.name)} <span class="hint">${x.login?'@'+esc(x.login.u):'no login yet'}</span></span>
   ${isAdmin(S)?(resetFor===x.id?`<input type="password" id="rpNew" placeholder="New password" aria-label="New password for ${esc(x.name)}" style="max-width:150px"><button class="btn sm pri" data-rpgo="${esc(x.id)}">Save</button>`:`<button class="btn sm" data-rp="${esc(x.id)}">Reset password</button>`)
    +`<button class="btn sm del" data-delp="${esc(x.id)}">${delArm===x.id?'Confirm delete':'Delete'}</button>`:''}</div>`).join('')||'<p class="hint">Only you so far.</p>'}
 $('peopleBtn').onclick=()=>{delArm=null;resetFor=null;usersMsg('');renderPeople();openM('mPeople')};
+$('pwBtn').onclick=()=>{$('peopleBtn').onclick();setTimeout(()=>{const o=$('cpOld');if(o){o.scrollIntoView({block:'center'});o.focus()}},50)};
 $('meBox').addEventListener('input',e=>{if(e.target.id==='meName'){S.name=e.target.value.slice(0,30)||'Me';save();renderPeopleSelect();renderHeader()}});
 $('meBox').addEventListener('submit',async e=>{e.preventDefault();usersMsg('');
  if(!await pwCheck(S,$('cpOld').value))return usersMsg('Current password is wrong',true);
  const p2=$('cpNew').value;if(p2.length<4)return usersMsg('New password must be at least 4 characters',true);
- await setLogin(S,S.login.u,p2);save();$('cpOld').value='';$('cpNew').value='';usersMsg('Password changed.')});
+ if(p2!==$('cpNew2').value)return usersMsg('The two new passwords don\'t match',true);
+ await setLogin(S,S.login.u,p2);save();['cpOld','cpNew','cpNew2'].forEach(i=>$(i).value='');usersMsg('Password changed. Use the new one next time you log in.')});
 $('addUser').addEventListener('submit',async e=>{e.preventDefault();usersMsg('');const name=$('nuName').value.trim();if(!name)return usersMsg('Enter a name',true);
  const err=checkNew($('nuUser').value,$('nuPw').value,$('nuPw2').value,null);if(err)return usersMsg(err,true);
  const x=fixPerson({id:'p'+uid(),name});await setLogin(x,$('nuUser').value,$('nuPw').value);ROOT.people.push(x);save();
